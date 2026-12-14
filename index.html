@@ -3,159 +3,210 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ЛАДНО — Costing & Pricing</title>
-<meta name="description" content="Recipe costing, packaging, pricing and sales for ЛАДНО. Works offline; all data stays on this device.">
+<title>LADNO Costing & Pricing</title>
+<meta name="description" content="Recipe costing, packaging, pricing and sales for LADNO. Works offline; all data stays on this device.">
 <meta name="theme-color" content="#455541">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="ЛАДНО">
+<meta name="apple-mobile-web-app-title" content="LADNO">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
+/*
+VOICE: calm, premium, quiet kitchen ledger; easy for anyone to read.
+COLOUR: LADNO porcelain ground, frosted-glass cards and controls, botanical green for actions, terracotta for warnings.
+TYPE: system SF Pro / Roboto stack, 17px base, generous line height.
+LAYOUT: one calm column (max 820px), sticky frosted header with evenly spaced rounded tabs, 52px touch targets.
+*/
 :root{color-scheme:light;
 --porcelain:#F4F0E7;--botanical:#455541;--oat:#B7A58A;--terracotta:#B66F52;--stone:#D8D4C8;--charcoal:#292D27;
---bg:#F4F0E7;--ink:#292D27;--card:#FBF9F4;--line:#D8D4C8;--muted:#5f6359;--brand:#455541;--accent:#B66F52;--field:#fff;--calc:#EEEADF;--good:#455541;--side:#455541}
+--bg:#EFEADF;--ink:#292D27;--ink2:#3d4239;--muted:#646a5f;--line:rgba(41,45,39,.10);--line2:rgba(41,45,39,.16);
+--glass:rgba(255,255,255,.62);--glass2:rgba(255,255,255,.78);--glassedge:rgba(255,255,255,.85);
+--brand:#455541;--accent:#B66F52;--field:rgba(255,255,255,.9);--calc:rgba(69,85,65,.06);--good:#455541;
+--r:24px;--r2:16px;--shadow:0 1px 1px rgba(41,45,39,.04),0 8px 28px rgba(41,45,39,.08);
+--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--display:"SF Pro Display",-apple-system,BlinkMacSystemFont,system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;
+--ease:cubic-bezier(.23,1,.32,1)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);background:var(--bg);background-image:radial-gradient(90% 50% at 15% 0%,rgba(183,165,138,.28),transparent 60%),radial-gradient(80% 50% at 100% 30%,rgba(69,85,65,.10),transparent 60%);background-attachment:fixed;font:17px/1.55 var(--font);-webkit-font-smoothing:antialiased;overflow-x:clip;font-variant-numeric:tabular-nums}
 button,input,select,textarea{font:inherit;color:inherit}
-h1,h2,h3{line-height:1.15;margin:0 0 .4em;font-weight:650}
-h1{font-size:clamp(24px,3.4vw,34px);font-family:Georgia,"Times New Roman",serif;font-weight:600}h2{font-size:20px;margin-top:4px}h3{font-size:16.5px}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 a{color:var(--brand)}
-.app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
-.side{background:var(--side);color:#F4F0E7;padding:22px 16px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:16px;overflow:auto}
-.logo{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
-.logo img{width:58px;height:58px;border-radius:50%;flex:none;background:#F4F0E7}
-.logo b{font:600 22px/1 Georgia,serif;letter-spacing:.08em;display:block}
-.logo small{font-size:12px;opacity:.85}
-nav{display:flex;flex-direction:column;gap:2px}
-nav a{color:#F4F0E7;text-decoration:none;padding:10px 12px;border-radius:10px;display:flex;align-items:center;gap:10px;min-height:44px;opacity:.88}
-nav a:hover{background:rgba(244,240,231,.08);opacity:1}
-nav a.on{background:#F4F0E7;color:#292D27;opacity:1;font-weight:650}
-nav a i{width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor;flex:none}
-nav a.on i{background:#B66F52;border-color:#B66F52}
-.side .store{margin-top:auto;font-size:12.5px;opacity:.9;border-top:1px solid rgba(244,240,231,.2);padding-top:12px}
-.side .btn{background:#F4F0E7;color:#292D27;border-color:#F4F0E7}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#B7A58A;margin-right:6px}
-.dot.ok{background:#A9C19F}.dot.warn{background:#E0A285}
-main{padding:28px clamp(14px,3vw,40px) calc(80px + env(safe-area-inset-bottom));max-width:1280px;width:100%}
-.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
-.top p{margin:0;color:var(--muted)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 1px 2px rgba(41,45,39,.04)}
-.grid{display:grid;gap:16px}
+:focus-visible{outline:3px solid rgba(182,111,82,.55);outline-offset:2px;border-radius:10px}
+h1,h2,h3{font-family:var(--display);letter-spacing:-.015em;margin:0 0 .45em;text-wrap:balance}
+h1{font-size:clamp(30px,6.5vw,38px);line-height:1.1;font-weight:700}
+h2{font-size:22px;line-height:1.2;font-weight:650}
+h3{font-size:19px;line-height:1.25;font-weight:650}
+p{margin:.4em 0}
+.muted{color:var(--muted)}.small{font-size:15px}.tiny{font-size:14px;color:var(--muted)}
+/* header */
+.apphead{position:sticky;top:0;z-index:30;background:rgba(244,240,231,.72);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.headin{max-width:1100px;margin:0 auto;padding:12px 16px 12px}
+.brandrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);font-family:var(--display);font-weight:650;font-size:19px;white-space:nowrap}
+.brand img{width:44px;height:44px;border-radius:50%;box-shadow:0 2px 10px rgba(41,45,39,.15);background:#F4F0E7}
+.hright{display:flex;align-items:center;gap:10px}
+.gear{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--glass2);border:1px solid var(--glassedge);box-shadow:var(--shadow);color:var(--ink);transition:transform .16s var(--ease)}
+.gear.on{background:var(--botanical);color:#F4F0E7;border-color:var(--botanical)}
+.gear:active{transform:scale(.94)}
+.gear svg{width:24px;height:24px}
+nav.tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px;margin:0 -2px}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs a{flex:1 0 auto;text-align:center;white-space:nowrap;text-decoration:none;color:var(--ink2);font-weight:600;font-size:16px;padding:0 18px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:var(--glass);border:1px solid var(--glassedge);box-shadow:0 1px 2px rgba(41,45,39,.05);transition:background .18s,color .18s,transform .16s var(--ease)}
+nav.tabs a:active{transform:scale(.97)}
+nav.tabs a.on{background:var(--botanical);color:#F4F0E7;border-color:var(--botanical);box-shadow:0 6px 18px rgba(69,85,65,.28)}
+main{max-width:1100px;margin:0 auto;padding:26px 16px calc(90px + env(safe-area-inset-bottom))}
+.narrow{max-width:820px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.top p{margin:6px 0 0;color:var(--muted)}
+.back{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:600;font-size:16px;margin-bottom:10px;color:var(--brand)}
+/* glass cards */
+.card{background:var(--glass);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border:1px solid var(--glassedge);border-radius:var(--r);padding:22px;box-shadow:var(--shadow)}
+.grid{display:grid;gap:18px}
 .g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin-bottom:16px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.kpi span{font-size:13px;color:var(--muted);display:block}
-.kpi b{font-size:26px;font-weight:650;display:block;line-height:1.2;margin-top:2px}
-.kpi small{font-size:13px;color:var(--muted)}
-.kpi.hero{background:var(--botanical);color:#F4F0E7;border-color:var(--botanical)}.kpi.hero span,.kpi.hero small{color:#E4DCCB}
-.btn{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 18px;min-height:44px;cursor:pointer;font-weight:650;display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink)}
-.btn:hover{border-color:var(--oat)}
-.btn.pri{background:var(--botanical);color:#F4F0E7;border-color:var(--botanical)}
-.btn.pri:hover{filter:brightness(1.1)}
-.btn.warn{color:var(--accent);border-color:var(--accent)}
-.btn.sm{min-height:36px;padding:5px 12px;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;margin-bottom:18px}
+.kpi{background:var(--glass);border:1px solid var(--glassedge);border-radius:20px;padding:16px 18px;box-shadow:var(--shadow)}
+.kpi span{font-size:14px;color:var(--muted);display:block;font-weight:600}
+.kpi b{font-size:26px;font-weight:700;display:block;line-height:1.2;margin-top:4px;font-family:var(--display)}
+.kpi small{font-size:14px;color:var(--muted)}
+.kpi.hero{background:linear-gradient(160deg,#55684f,#3c4a38);color:#F4F0E7;border-color:rgba(255,255,255,.2)}.kpi.hero span,.kpi.hero small{color:#E4DCCB}
+/* buttons */
+.btn{border:1px solid var(--glassedge);background:var(--glass2);border-radius:16px;padding:0 22px;min-height:52px;cursor:pointer;font-weight:650;font-size:17px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink);white-space:nowrap;box-shadow:0 1px 2px rgba(41,45,39,.06),0 4px 14px rgba(41,45,39,.06);transition:transform .16s var(--ease),filter .16s}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:linear-gradient(180deg,#536650,#3f4e3b);color:#F4F0E7;border-color:rgba(255,255,255,.18);box-shadow:0 8px 22px rgba(69,85,65,.3)}
+.btn.warn{color:var(--accent);border-color:rgba(182,111,82,.45)}
+.btn.sm{min-height:44px;padding:0 16px;font-size:16px;border-radius:14px}
+.btn.wide{width:100%}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.link{background:none;border:0;color:var(--brand);cursor:pointer;padding:4px;text-decoration:underline;text-underline-offset:3px;min-height:32px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.link{background:none;border:0;color:var(--brand);cursor:pointer;padding:6px;min-height:40px;font-size:18px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .spacer{flex:1}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-label.f{display:flex;flex-direction:column;gap:4px;font-size:13.5px;color:var(--muted)}
+/* pills (radio choices) */
+.pills{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px;margin:0 -2px 16px}
+.pills::-webkit-scrollbar{display:none}
+.pill{flex:none;white-space:nowrap;border:1px solid var(--glassedge);background:var(--glass);border-radius:999px;padding:0 18px;height:42px;display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:16px;color:var(--ink2);cursor:pointer;transition:background .18s,transform .16s var(--ease)}
+.pill:active{transform:scale(.97)}
+.pill[aria-checked=true]{background:var(--botanical);color:#F4F0E7;border-color:var(--botanical)}
+.pill .rd{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;display:inline-block;position:relative;opacity:.8}
+.pill[aria-checked=true] .rd::after{content:"";position:absolute;inset:3px;border-radius:50%;background:currentColor}
+.pills.wrap{flex-wrap:wrap;overflow:visible}
+/* forms */
+label.f{display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--muted)}
 label.f>span{font-weight:650}
-input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:16px;min-height:44px;width:100%}
-textarea{min-height:80px;resize:vertical}
-input:hover,select:hover{border-color:var(--oat)}
+label.f small{font-size:14px}
+input,select,textarea{background:var(--field);border:1px solid var(--line2);border-radius:var(--r2);padding:12px 14px;font-size:17px;min-height:52px;width:100%;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--botanical);box-shadow:0 0 0 4px rgba(69,85,65,.12)}
+input[type=search]{border-radius:999px;padding-left:20px;background:var(--glass2)}
+textarea{min-height:90px;resize:vertical}
 input.bad{border-color:var(--accent);background:#fbefe9}
-.out{background:var(--calc);border:1px dashed var(--oat);border-radius:10px;padding:9px 11px;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:650;color:var(--ink)}
-.out em{font-style:normal;font-weight:500;font-size:11.5px;color:var(--muted)}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
-.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:6px 0 14px}
+.out{background:var(--calc);border:1px dashed rgba(183,165,138,.8);border-radius:var(--r2);padding:12px 14px;min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:650;color:var(--ink)}
+.out em{font-style:normal;font-weight:500;font-size:13px;color:var(--muted)}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:16px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin:6px 0 16px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
-.sw{display:inline-block;width:18px;height:14px;border-radius:4px;border:1px solid var(--line);background:var(--field)}
+.sw{display:inline-block;width:20px;height:15px;border-radius:5px;border:1px solid var(--line2);background:var(--field)}
 .sw.c{background:var(--calc);border-style:dashed;border-color:var(--oat)}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th{font-size:12.5px;font-weight:650;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
-td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:16px}
+th{font-size:14px;font-weight:650;color:var(--muted);text-align:left;padding:10px 10px;border-bottom:1px solid var(--line2);white-space:nowrap}
+td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 td.n,th.n{text-align:right;white-space:nowrap}
 tr.click{cursor:pointer}tr.click:hover td{background:var(--calc)}
 .scroll{overflow-x:auto}
-.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;background:var(--calc);color:var(--muted);white-space:nowrap}
-.tag.ok{background:#dfe6db;color:var(--good)}
-.tag.bad{background:#f3e0d7;color:var(--accent)}
-.tag.mid{background:#efe7d8;color:#7b6a4d}
-.msg{border-radius:12px;padding:12px 14px;margin:10px 0;font-size:14.5px;border:1px solid}
-.msg.err{border-color:var(--accent);background:#f8ebe5}
-.msg.warn{border-color:var(--oat);background:#f3eee3}
-.msg.info{border-color:var(--line);background:var(--calc)}
-.msg ul{margin:4px 0 0;padding-left:18px}
-.big{font-size:clamp(30px,4vw,44px);font-weight:650;line-height:1.05}
-.muted{color:var(--muted)}.small{font-size:13.5px}
-.bars{display:flex;flex-direction:column;gap:8px}
-.bar{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
-.bar .tr{background:var(--calc);border-radius:6px;height:16px;position:relative;overflow:hidden}
-.bar .fl{background:var(--botanical);height:100%;border-radius:6px}
+.tag{display:inline-block;font-size:14px;font-weight:600;padding:3px 11px;border-radius:999px;background:var(--calc);color:var(--muted);white-space:nowrap}
+.tag.ok{background:rgba(69,85,65,.12);color:var(--good)}
+.tag.bad{background:rgba(182,111,82,.14);color:var(--accent)}
+.tag.mid{background:rgba(183,165,138,.22);color:#6d5d43}
+.msg{border-radius:18px;padding:14px 16px;margin:12px 0;font-size:16px;border:1px solid}
+.msg.err{border-color:rgba(182,111,82,.5);background:rgba(182,111,82,.08)}
+.msg.warn{border-color:rgba(183,165,138,.7);background:rgba(183,165,138,.12)}
+.msg.info{border-color:var(--line2);background:var(--glass)}
+.msg ul{margin:6px 0 0;padding-left:20px}
+.big{font-size:clamp(38px,9vw,52px);font-weight:700;line-height:1.05;font-family:var(--display);letter-spacing:-.02em}
+.bars{display:flex;flex-direction:column;gap:12px}
+.bar{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) auto;gap:12px;align-items:center;font-size:15px}
+.bar .tr{background:rgba(41,45,39,.06);border-radius:8px;height:16px;position:relative;overflow:hidden}
+.bar .fl{background:var(--botanical);height:100%;border-radius:8px}
 .bar .fl.t{background:var(--accent)}.bar .fl.o{background:var(--oat)}
 .bar .mk{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--charcoal)}
 .bar .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stack100{display:flex;height:22px;border-radius:8px;overflow:hidden;margin:8px 0}
-.split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
-.sticky{position:sticky;top:16px}
-.lines td{padding:6px 6px}
-.lines select,.lines input{min-height:40px;padding:6px 8px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--field)}
-.seg button{border:0;background:none;border-radius:999px;padding:7px 14px;cursor:pointer;min-height:38px;font-weight:650;color:var(--muted)}
+.split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}
+.sticky{position:sticky;top:150px}
+.lines td{padding:8px 6px}
+.lines select,.lines input{min-height:46px;padding:8px 10px}
+.seg{display:inline-flex;border:1px solid var(--glassedge);border-radius:16px;padding:4px;background:var(--glass)}
+.seg button{border:0;background:none;border-radius:12px;padding:0 18px;cursor:pointer;min-height:44px;font-weight:650;color:var(--muted);white-space:nowrap}
 .seg button.on{background:var(--botanical);color:#F4F0E7}
-.res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;font-size:15px}
+.res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;font-size:16px}
 .res dt{color:var(--muted)}.res dd{margin:0;text-align:right;font-weight:650}
-.res .hd{grid-column:1/-1;font-size:12.5px;font-weight:700;color:var(--brand);margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
-.price-hero{background:var(--botanical);color:#F4F0E7;border-radius:14px;padding:16px 18px;margin-bottom:12px}
+.res .hd{grid-column:1/-1;font-size:14px;font-weight:700;color:var(--brand);margin-top:12px;padding-top:10px;border-top:1px solid var(--line2);letter-spacing:.02em}
+.price-hero{background:linear-gradient(160deg,#55684f,#3c4a38);color:#F4F0E7;border-radius:22px;padding:20px 22px;margin-bottom:14px;box-shadow:0 10px 28px rgba(69,85,65,.3)}
 .price-hero .big{color:#F4F0E7}
-.price-hero small{color:#E4DCCB}
-dialog{border:0;border-radius:18px;padding:0;max-width:min(720px,94vw);width:100%;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
-dialog::backdrop{background:rgba(41,45,39,.45)}
-.dlg{padding:22px;max-height:86vh;overflow:auto}
-.toast{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--charcoal);color:#F4F0E7;padding:12px 18px;border-radius:12px;z-index:9;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.25)}
-.toast.err{background:var(--accent)}
-.empty{text-align:center;padding:40px 16px;color:var(--muted)}
-.ins{display:flex;flex-direction:column;gap:10px;padding:0;margin:0}
-.ins li{list-style:none;padding:10px 12px;border-left:3px solid var(--oat);background:var(--calc);border-radius:0 10px 10px 0}
+.price-hero small{color:#E4DCCB;font-size:15px}
+dialog{border:1px solid var(--glassedge);border-radius:26px;padding:0;max-width:min(720px,94vw);width:100%;background:rgba(251,249,244,.94);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(41,45,39,.35);backdrop-filter:blur(3px)}
+.dlg{padding:26px;max-height:86vh;overflow:auto}
+.toast{position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:rgba(41,45,39,.92);backdrop-filter:blur(12px);color:#F4F0E7;padding:14px 20px;border-radius:16px;z-index:40;max-width:90vw;font-size:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.toast.err{background:rgba(182,111,82,.95)}
+.empty{text-align:center;padding:44px 16px;color:var(--muted)}
+.ins{display:flex;flex-direction:column;gap:12px;padding:0;margin:0}
+.ins li{list-style:none;padding:12px 14px;border-left:3px solid var(--oat);background:var(--calc);border-radius:0 14px 14px 0;font-size:16px}
 .ins li.bad{border-left-color:var(--accent)}.ins li.ok{border-left-color:var(--botanical)}
-details summary{cursor:pointer;font-weight:650;min-height:32px}
+details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;align-items:center}
 #installBox:empty{display:none}
-@media(max-width:900px){.app{grid-template-columns:1fr}.side{position:sticky;z-index:5;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));gap:10px}
- .logo img{width:40px;height:40px}.logo b{font-size:18px}
- nav{flex-direction:row;overflow-x:auto;width:100%;scrollbar-width:none}nav a{white-space:nowrap;flex:none;min-height:40px;padding:8px 12px}.side .store{display:none}.split{grid-template-columns:1fr}.sticky{position:static}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,110px) minmax(0,1fr) auto}.card{padding:16px}}
-@media(max-width:600px){.lines thead{display:none}.lines,.lines tbody{display:block}.lines tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;gap:6px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.lines td{border:0;padding:0!important;width:auto!important;min-width:0!important;text-align:left}.lines td:first-child{grid-column:1/-1}.lines td[data-h]::before{content:attr(data-h);display:block;font-size:11.5px;color:var(--muted)}.lines td:last-child{grid-column:3;grid-row:2;align-self:end}}
+/* recipe list buttons */
+.rlist{display:flex;flex-direction:column;gap:14px}
+.rcard{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;text-decoration:none;color:var(--ink);background:var(--glass);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border:1px solid var(--glassedge);border-radius:22px;padding:18px 20px;box-shadow:var(--shadow);transition:transform .16s var(--ease),box-shadow .2s}
+.rcard:active{transform:scale(.985)}
+.rcard:hover{box-shadow:0 2px 4px rgba(41,45,39,.05),0 14px 34px rgba(41,45,39,.12)}
+.rcard .nm{font-family:var(--display);font-size:20px;font-weight:650;line-height:1.25}
+.rcard .meta{font-size:15px;color:var(--muted);margin-top:4px}
+.rcard .pr{text-align:right;white-space:nowrap}
+.rcard .pr b{display:block;font-size:22px;font-family:var(--display)}
+.rcard .chev{color:var(--oat);font-size:26px;margin-left:4px}
+/* recipe view */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--glass);border:1px solid var(--glassedge);border-radius:18px;padding:12px 14px;box-shadow:var(--shadow)}
+.tile span{display:block;font-size:13.5px;color:var(--muted);font-weight:600;line-height:1.3}
+.tile b{display:block;font-size:21px;font-family:var(--display);font-weight:700;margin-top:2px;white-space:nowrap}
+.tile.hero{background:linear-gradient(160deg,#55684f,#3c4a38);border-color:rgba(255,255,255,.2)}.tile.hero span{color:#E4DCCB}.tile.hero b{color:#F4F0E7}
+.ilist{display:flex;flex-direction:column}
+.ilist .it{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:16px}
+.ilist .it:last-child{border-bottom:0}
+.ilist .it .q{color:var(--muted);white-space:nowrap}
+.ilist .it .c{font-weight:650;white-space:nowrap;min-width:84px;text-align:right}
+.ilist .it.tot{font-weight:700;border-top:1px solid var(--line2);border-bottom:0;margin-top:4px}
+.sec{font-size:14px;font-weight:700;color:var(--brand);letter-spacing:.03em;text-transform:uppercase;margin:4px 0 6px}
+@media(max-width:900px){.split{grid-template-columns:1fr}.sticky{position:static}}
+@media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile b{font-size:19px}}
+@media(max-width:600px){main{padding-top:20px}.card{padding:18px;border-radius:22px}table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:12px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:9em;margin-inline-start:-9.5em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,120px) minmax(0,1fr) auto}
+ .brand span{display:none}.lines thead{display:none}.lines,.lines tbody{display:block}.lines tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--line)}.lines td{border:0;padding:0!important;width:auto!important;min-width:0!important;text-align:left}.lines td:first-child{grid-column:1/-1}.lines td[data-h]::before{content:attr(data-h);display:block;font-size:13px;color:var(--muted)}.lines td:last-child{grid-column:3;grid-row:2;align-self:end}
+ .rcard{padding:16px 16px}.rcard .nm{font-size:18.5px}.rcard .pr b{font-size:20px}.top{margin-bottom:18px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<div class="app">
- <aside class="side">
-  <a class="logo" href="#home" aria-label="ЛАДНО home">
-   <img src="logo.png" alt="">
-   <span><b>ЛАДНО</b><small>Costing & pricing</small></span>
-  </a>
-  <nav id="nav">
-   <a href="#home" data-v="home"><i></i>Dashboard</a>
-   <a href="#recipes" data-v="recipes"><i></i>Recipes</a>
-   <a href="#ingredients" data-v="ingredients"><i></i>Ingredients</a>
-   <a href="#packaging" data-v="packaging"><i></i>Packaging</a>
-   <a href="#pricing" data-v="pricing"><i></i>Price calculator</a>
-   <a href="#analytics" data-v="analytics"><i></i>Analysis</a>
-   <a href="#sales" data-v="sales"><i></i>Sales log</a>
-   <a href="#audit" data-v="audit"><i></i>Sheet audit</a>
-   <a href="#settings" data-v="settings"><i></i>Settings & backup</a>
-  </nav>
-  <div id="installBox"></div>
-  <div class="store" id="store"><span class="dot"></span>Opening on-device storage…</div>
- </aside>
- <main id="main"><div class="empty">Loading…</div></main>
-</div>
+<header class="apphead"><div class="headin">
+ <div class="brandrow">
+  <a class="brand" href="#recipes" aria-label="Home: recipes"><img src="logo.png" alt=""><span>Costing & Pricing</span></a>
+  <div class="hright"><span id="installBox"></span><a class="gear" id="gear" href="#settings" aria-label="Settings and backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a></div>
+ </div>
+ <nav id="nav" class="tabs" aria-label="Sections">
+  <a href="#recipes" data-v="recipes">Recipes</a>
+  <a href="#pricing" data-v="pricing">Pricing</a>
+  <a href="#home" data-v="home">Overview</a>
+  <a href="#ingredients" data-v="ingredients">Ingredients</a>
+  <a href="#packaging" data-v="packaging">Packaging</a>
+  <a href="#sales" data-v="sales">Sales</a>
+  <a href="#analytics" data-v="analytics">Insights</a>
+ </nav>
+</div></header>
+<main id="main"><div class="empty">Loading…</div></main>
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <script>/* ЛАДНО — central calculation engine.
  * Every screen of the app calls these functions; no financial formula lives anywhere else.
@@ -761,7 +812,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const pctIn = v => { const n = num(v); return n === null ? null : isNaN(n) ? NaN : n / 100; };
 const pctOut = v => isNum(v) ? String(Math.round(v * 1e8) / 1e6) : '';
 const numOut = v => isNum(v) ? String(v) : '';
-const byName = (a, b) => a.name.localeCompare(b.name, 'ru');
+const byName = (a, b) => a.name.localeCompare(b.name, 'en');
 
 const DEFAULTS = { defaultMargin: 0.6, rounding: { mode: 'step', step: 10, dir: 'nearest' }, tolerance: 0.02, reviewMargin: 0.55, positioning: [] };
 const ING_CATS = ['Meat & poultry', 'Fish & seafood', 'Dairy & eggs', 'Fruit & vegetables', 'Dry goods', 'Oils & fats', 'Nuts & dried fruit', 'Chocolate & confectionery', 'Spices & seasoning', 'Own preparations', 'Other'];
@@ -803,22 +854,33 @@ async function initStore() {
   catch (e) { try { applySnapshot(JSON.parse(localStorage.getItem(LS) || '{}')); S.mode = 'local'; } catch (x) { S.mode = 'local'; S.err = 'storage unavailable'; } }
   try { if (navigator.storage && navigator.storage.persist) S.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist()); } catch (e) { S.persisted = null; }
   if (!Object.keys(S.ing).length && !Object.keys(S.rec).length && !Object.keys(S.sales).length && !S.settings.seededAt) await loadSeed(false);
+  else if (!S.settings.englishNames) await migrateEnglish();
   storeBadge(); render();
 }
-// Built-in starting data: the 16 recipes from the "Домашняя Еда" sheet, corrected. Only ever adds records that are missing.
+// Built-in starting data: the 16 recipes from the original sheet, corrected. Only ever adds records that are missing.
+// One-time update for devices that loaded the first version: original recipe names become English.
+async function migrateEnglish() {
+  let o; try { const r = await fetch('seed.json', { cache: 'no-cache' }); if (!r.ok) return; o = await r.json(); } catch (e) { return; }
+  o.recipes.forEach(x => { const r = S.rec[x.id]; if (r && x.ruName && r.name === x.ruName) { r.name = x.name; r.description = x.description; } });
+  const nameOf = {}; o.sales.forEach(x => nameOf[x.id] = x.productName);
+  Object.values(S.sales).forEach(x => { if (nameOf[x.id] && /[\u0400-\u04FF]/.test(x.productName || '')) x.productName = nameOf[x.id]; });
+  Object.values(S.ing).forEach(i => (i.history || []).forEach(h => { if (/[\u0400-\u04FF]/.test(h.source || '')) h.source = 'Original Google Sheet'; }));
+  if (/[\u0400-\u04FF]/.test(S.settings.importSource || '')) S.settings.importSource = 'Original Google Sheet';
+  S.settings.englishNames = true; try { await persist(); } catch (e) {}
+}
 async function loadSeed(manual) {
   let o; try { const r = await fetch('seed.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); o = await r.json(); } catch (e) { if (manual) toast('Could not load the original recipes: ' + (e && e.message || e), 1); return 0; }
   let n = 0;
   [['ing', o.ingredients], ['rec', o.recipes], ['sales', o.sales || []]].forEach(([k, arr]) => arr.forEach(x => { if (x && x.id && !S[k][x.id]) { S[k][x.id] = x; n++; } }));
   const first = !S.settings.seededAt;
-  S.settings = Object.assign({}, first && o.settings ? o.settings : {}, S.settings, { seededAt: new Date().toISOString() });
+  S.settings = Object.assign({}, first && o.settings ? o.settings : {}, S.settings, { seededAt: new Date().toISOString(), englishNames: true });
   if (first && o.settings) ['positioning', 'importSource', 'importedAt'].forEach(k => { if (o.settings[k] !== undefined) S.settings[k] = o.settings[k]; });
   try { await persist(); } catch (e) {}
   if (manual) { schedule(); toast(n ? 'Added ' + n + ' missing records from the original recipes' : 'All the original recipes are already here'); }
   return n;
 }
 function storeBadge() {
-  const el = $('#store'); let h;
+  const el = $('#store'); if (!el) return; let h;
   if (S.err) h = '<span class="dot warn"></span>Saving failed on this device (' + esc(S.err) + '). Download a backup.';
   else if (S.mode === 'loading') h = '<span class="dot"></span>Opening on-device storage…';
   else h = '<span class="dot ok"></span>Saved on this device only. Nothing is sent to the cloud.' + (S.persisted === false ? '<br><span class="small">The browser may clear storage when space is low: install the app and keep backups.</span>' : '');
@@ -880,11 +942,13 @@ function usage(ingId) { return live(S.rec).filter(r => (r.lines || []).some(l =>
 let view = 'home', param = null, pendingRender = false, renderQueued = false;
 const VIEWS = {};
 function route() {
-  const h = location.hash.replace('#', '') || 'home';
-  const m = h.match(/^(recipe)-(.+)$/);
-  if (m) { view = m[1]; param = m[2]; } else { view = VIEWS[h] ? h : 'home'; param = null; }
+  const h = location.hash.replace('#', '') || 'recipes';
+  const m = h.match(/^(recipe|r)-(.+)$/);
+  if (m) { view = m[1] === 'r' ? 'rview' : 'recipe'; param = m[2]; } else { view = VIEWS[h] ? h : 'recipes'; param = null; }
   if (view !== 'recipe') editor = null;
-  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === (view === 'recipe' ? 'recipes' : view)));
+  const navV = view === 'recipe' || view === 'rview' ? 'recipes' : view;
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === navV));
+  $('#gear').classList.toggle('on', view === 'settings' || view === 'audit');
   const on = $('#nav a.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   render(); window.scrollTo(0, 0);
 }
@@ -934,7 +998,7 @@ const F = { cat: '', rec: '', from: '', to: '' };
 VIEWS.home = {
   render() {
     const recs = live(S.rec).filter(r => !r.archived);
-    if (!recs.length && !live(S.ing).length) return '<div class="top"><div><h1>Welcome to ЛАДНО</h1><p>Recipe costing, packaging and pricing. Everything you enter stays on this device.</p></div></div><div class="card empty"><p>There is no data on this device yet.</p><div class="row" style="justify-content:center"><label class="btn pri">Load the sheet data file or a backup<input type="file" accept=".json,application/json" data-restore hidden></label><a class="btn" href="#ingredients">Start from scratch</a></div><p class="small" style="margin-top:14px">The sheet data file holds your ingredients, packaging, 17 recipes and 36 sales from the "Домашняя Еда" sheet, with its errors corrected. See <a href="#audit">Sheet audit</a> for what was fixed.</p></div>';
+    if (!recs.length && !live(S.ing).length) return '<div class="top"><div><h1>Welcome to LADNO</h1><p>Recipe costing, packaging and pricing. Everything you enter stays on this device.</p></div></div><div class="card empty"><p>There is no data on this device yet.</p><div class="row" style="justify-content:center"><label class="btn pri">Load backup<input type="file" accept=".json,application/json" data-restore hidden></label><a class="btn" href="#ingredients">Start from scratch</a></div><p class="small" style="margin-top:14px">Tap Settings (the gear) and choose Restore originals to load the 16 recipes from your sheet. See <a href="#audit">Sheet audit</a> for what was fixed.</p></div>';
     const cats = [...new Set(recs.map(r => r.category || 'Uncategorised'))].sort();
     let sel = recs.filter(r => (!F.cat || (r.category || 'Uncategorised') === F.cat) && (!F.rec || r.id === F.rec));
     const A = sel.map(r => analyze(r)), ok = A.filter(a => a.c.ok && a.pr.ok && isNum(effMargin(a)));
@@ -957,7 +1021,7 @@ VIEWS.home = {
     const opps = ok.filter(a => a.pr.current && a.pr.current.margin < a.pr.targetMargin - S.settings.tolerance);
     const filt = '<details class="card" style="margin-bottom:16px"' + (F.cat || F.rec || F.from || F.to || innerWidth > 900 ? ' open' : '') + '><summary>Filters</summary><div class="fields" style="margin-top:10px"><label class="f"><span>Category</span><select data-filter="cat">' + opt('', 'All categories') + cats.map(c => opt(c, c, F.cat === c)).join('') + '</select></label><label class="f"><span>Recipe</span><select data-filter="rec">' + opt('', 'All recipes') + recs.slice().sort(byName).map(r => opt(r.id, r.name, F.rec === r.id)).join('') + '</select></label><label class="f"><span>Sales from</span><input type="date" data-filter="from" value="' + esc(F.from) + '"></label><label class="f"><span>to</span><input type="date" data-filter="to" value="' + esc(F.to) + '"></label></div></details>';
     const top3 = arr => arr.slice(0, 3).map(a => '<a href="#recipe-' + esc(a.r.id) + '">' + esc(a.r.name) + '</a> ' + pct(effMargin(a))).join('<br>');
-    return '<div class="top"><div><h1>' + (avgM !== null ? 'Average gross margin ' + pct(avgM) : 'Business overview') + '</h1><p>' + recs.length + ' active recipes · ' + liveIng().length + ' ingredients · ' + livePack().length + ' packaging items · every figure is calculated from your saved data</p></div><div class="row"><button class="btn" data-act="xlsx">Export to Excel</button><a class="btn pri" href="#recipe-new">New recipe</a></div></div>' + filt +
+    return '<div class="top"><div><h1>' + (avgM !== null ? 'Average gross margin ' + pct(avgM) : 'Business overview') + '</h1><p>' + recs.length + ' active recipes · ' + liveIng().length + ' ingredients · ' + livePack().length + ' packaging items · every figure is calculated from your saved data</p></div><div class="row"><button class="btn" data-act="xlsx">Export to Excel</button></div></div>' + filt +
       '<div class="kpis">' +
       '<div class="kpi hero"><span>Average gross margin</span><b>' + pct(avgM) + '</b><small>average markup ' + pct(avgK) + ' · ' + ok.length + ' of ' + A.length + ' recipes costed</small></div>' +
       '<div class="kpi"><span>Cost of one batch of each</span><b>' + rub(totalCost, 0) + '</b><small>ingredients, packaging and other costs</small></div>' +
@@ -988,22 +1052,57 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const monthName = k => { const [y, m] = k.split('-'); return (MONTHS[+m - 1] || k) + ' ' + y; };
 
 /* ================= RECIPES (list) ================= */
-const RF = { q: '', cat: '', arch: false };
+const RF = { q: '', cat: 'all' };
+const pillsHtml = (group, items, sel) => '<div class="pills" role="radiogroup" data-group="' + group + '">' + items.map(([v, l]) => '<button type="button" class="pill" role="radio" data-pill="' + esc(v) + '" aria-checked="' + (v === sel) + '"><i class="rd"></i>' + esc(l) + '</button>').join('') + '</div>';
+const recCats = () => [...new Set(live(S.rec).filter(r => !r.archived).map(r => r.category || 'Uncategorised'))].sort();
+function catPills(sel, withArchive) { return pillsHtml('cat', [['all', 'All recipes']].concat(recCats().map(c => [c, c])).concat(withArchive && live(S.rec).some(r => r.archived) ? [['archived', 'Archived']] : []), sel); }
+function recFilter(q, cat) {
+  q = (q || '').trim().toLowerCase();
+  return live(S.rec).filter(r => (cat === 'archived' ? r.archived : !r.archived) && (cat === 'all' || cat === 'archived' || (r.category || 'Uncategorised') === cat) && (!q || r.name.toLowerCase().includes(q))).sort(byName);
+}
 VIEWS.recipes = {
   render() {
-    return '<div class="top"><div><h1>Recipes</h1><p>Cost and price of every product at today\'s ingredient and packaging prices.</p></div><div class="row"><button class="btn" data-act="xlsx">Export to Excel</button><a class="btn pri" href="#recipe-new">New recipe</a></div></div>' +
-      '<div class="card"><div class="row" style="margin-bottom:12px"><input id="rq" type="search" placeholder="Search by name" value="' + esc(RF.q) + '" style="max-width:320px"><select id="rcat" style="max-width:240px">' + opt('', 'All categories') + REC_CATS.concat([...new Set(live(S.rec).map(r => r.category))]).filter((v, i, a) => v && a.indexOf(v) === i).map(c => opt(c, c, RF.cat === c)).join('') + '</select><label class="row small"><input type="checkbox" id="rarch" style="width:20px;min-height:20px"' + (RF.arch ? ' checked' : '') + '> show archived</label></div><div id="rlist"></div></div>';
+    const n = live(S.rec).filter(r => !r.archived).length;
+    return '<div class="narrow"><div class="top"><div><h1>Recipes</h1><p>' + n + ' recipes. Tap one to see its costs and latest sale.</p></div></div>' +
+      '<input id="rq" type="search" placeholder="Search by name" value="' + esc(RF.q) + '" aria-label="Search recipes by name" style="margin-bottom:14px">' +
+      '<div id="rcats">' + catPills(RF.cat, true) + '</div><div id="rlist" class="rlist"></div>' +
+      '<a class="btn pri wide" href="#recipe-new" style="margin-top:22px">+ Add new recipe</a></div>';
   },
-  after() { const upd = () => { RF.q = $('#rq').value; RF.cat = $('#rcat').value; RF.arch = $('#rarch').checked; $('#rlist').innerHTML = recipeTable(); }; $('#rq').oninput = upd; $('#rcat').onchange = upd; $('#rarch').onchange = upd; upd(); }
+  after() {
+    const upd = () => { $('#rlist').innerHTML = recipeCards(); };
+    $('#rq').oninput = () => { RF.q = $('#rq').value; upd(); };
+    $('#rcats').onclick = e => { const b = e.target.closest('[data-pill]'); if (!b) return; RF.cat = b.dataset.pill; $('#rcats').innerHTML = catPills(RF.cat, true); upd(); };
+    upd();
+  }
 };
-function recipeTable() {
-  const q = RF.q.trim().toLowerCase();
-  const list = live(S.rec).filter(r => (!!r.archived === RF.arch) && (!q || (r.name + ' ' + (r.description || '')).toLowerCase().includes(q)) && (!RF.cat || r.category === RF.cat)).sort(byName);
-  if (!list.length) return '<div class="empty">' + (RF.arch ? 'No archived recipes.' : 'No recipes found.') + '</div>';
-  return '<div class="scroll"><table class="stack"><thead><tr><th>Recipe</th><th>Category</th><th class="n">Batch</th><th class="n">Item cost</th><th class="n">Item price</th><th class="n">Margin</th><th>Status</th></tr></thead><tbody>' +
-    list.map(r => { const a = analyze(r); const as = E.assess(a.c, a.pr, asOpts()); const why = review(a);
-      return '<tr class="click" data-go="#recipe-' + esc(r.id) + '"><td><b>' + esc(r.name) + '</b><br><span class="small muted">v' + esc(r.version || 1) + ' · edited ' + fdate(r.modified) + '</span></td><td>' + esc(r.category || '—') + '</td><td class="n">' + rub(a.c.totalBatchCost) + '<br><span class="small muted">' + g(a.c.finishedWeightG) + '</span></td><td class="n">' + rub(a.c.portionCost) + (a.c.packagingPerItem ? '<br><span class="small muted">incl. ' + rub(a.c.packagingPerItem) + ' packaging</span>' : '') + '</td><td class="n">' + (a.pr.ok && isNum(a.pr.finalPortion) ? rub(a.pr.current ? a.pr.current.price : a.pr.finalPortion) : '—') + '</td><td class="n">' + pct(effMargin(a)) + '</td><td>' + levelTag(as.level) + (why.length && as.level !== 'incomplete' ? ' <span class="tag mid" title="' + esc(why.join('; ')) + '">check</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+function recipeCards() {
+  const list = recFilter(RF.q, RF.cat);
+  if (!list.length) return '<div class="card empty">No recipes found.</div>';
+  return list.map(r => { const a = analyze(r); const s = lastSale(r.id); const price = a.pr.ok ? (a.pr.current ? a.pr.current.price : a.pr.finalPortion) : null; const m = effMargin(a);
+    return '<a class="rcard" href="#r-' + esc(r.id) + '"><div><div class="nm">' + esc(r.name) + '</div><div class="meta">' + esc(r.category || 'Uncategorised') + (a.c.portionWeightG ? ' · ' + g(a.c.portionWeightG) + ' pack' : '') + (s ? ' · last sold ' + fdate(s.date) : '') + '</div></div>' +
+      '<div class="row" style="gap:6px;flex-wrap:nowrap"><div class="pr"><b>' + (isNum(price) ? rub(price, 0) : '—') + '</b>' + (a.c.ok ? (isNum(m) ? '<span class="tag ' + (m < a.pr.targetMargin - S.settings.tolerance ? 'mid' : 'ok') + '">' + pct(m, 0) + ' margin</span>' : '') : '<span class="tag bad">needs data</span>') + '</div><span class="chev" aria-hidden="true">›</span></div></a>'; }).join('');
 }
+
+/* ================= RECIPE (read-only view) ================= */
+VIEWS.rview = {
+  render(id) {
+    const r = S.rec[id];
+    if (!r || r.deleted) return '<div class="narrow"><a class="back" href="#recipes">‹ Recipes</a><div class="card empty"><h2>Recipe not found</h2></div></div>';
+    const a = analyze(r), c = a.c, pr = a.pr, s = lastSale(r.id), fs = s ? E.saleFigures(s) : null;
+    const tile = (l, v, hero) => '<div class="tile' + (hero ? ' hero' : '') + '"><span>' + l + '</span><b>' + v + '</b></div>';
+    const ings = c.lines.map(l => { const i = l.kind === 'recipe' ? S.rec[l.refId] : S.ing[l.refId]; const nm = l.kind === 'recipe' ? (i ? i.name : l.name) : (i ? (i.group || i.name) : l.name);
+      return '<div class="it"><span>' + esc(nm) + '</span><span class="q">' + qtyf(l.qty, l.unit) + '</span><span class="c">' + (l.ok ? rub(l.cost) : '<span class="tag bad">missing price</span>') + '</span></div>'; }).join('');
+    const packs = c.packLines.map(p => '<div class="it"><span>' + esc(p.name) + '</span><span class="q">' + numOut(p.units) + ' per pack</span><span class="c">' + (p.ok ? rub(p.perItem) : '<span class="tag bad">missing</span>') + '</span></div>').join('');
+    return '<div class="narrow"><a class="back" href="#recipes">‹ Recipes</a>' +
+      '<div class="top" style="margin-bottom:16px"><div><h1>' + esc(r.name) + '</h1><p>' + esc(r.category || 'Uncategorised') + (c.portionWeightG ? ' · sold in ' + g(c.portionWeightG) + ' packs' : '') + '</p></div><div class="row"><a class="btn sm" href="#pricing" data-act="price-it" data-id="' + esc(r.id) + '">Price it</a><a class="btn sm pri" href="#recipe-' + esc(r.id) + '">Edit</a></div></div>' +
+      (c.ok ? '' : msgs(c.errors, 'err')) +
+      '<div class="sec">Costs</div><div class="tiles">' + tile('Batch cost', rub(c.totalBatchCost)) + tile('Cost per gram', rubg(c.costPerGram)) + tile('Cost per pack', rub(c.portionCost)) + tile('Suggested price', pr.ok && isNum(pr.finalPortion) ? rub(pr.finalPortion, 0) : '—', true) + '</div>' +
+      '<div class="sec">Most recent sale</div>' + (s ? '<div class="tiles">' + tile('Selling weight', g(num(s.weightG))) + tile('Date sold', fdate(s.date)) + tile('Sold for', rub(num(s.price))) + tile('Gross margin', fs && fs.ok ? pct(fs.margin) : '—') + tile('Markup', fs && fs.ok ? pct(fs.markup) : '—') + tile('Gross profit', fs && fs.ok ? rub(fs.grossProfit) : '—') + '</div>' : '<div class="card small muted" style="margin-bottom:16px;padding:16px 18px">No sales recorded yet. Add one on the Sales tab.</div>') +
+      '<div class="card" style="padding:16px 20px"><div class="sec">Ingredients</div><div class="ilist">' + (ings || '<div class="it"><span class="muted">No ingredients yet</span></div>') +
+        '<div class="it tot"><span>Ingredients total</span><span class="q">' + (c.rawWeightG ? g(c.rawWeightG) : '') + '</span><span class="c">' + rub(c.ingredientCost) + '</span></div></div>' +
+        (packs ? '<div class="sec" style="margin-top:14px">Packaging per pack</div><div class="ilist">' + packs + '</div>' : '') + '</div></div>';
+  }
+};
 
 /* ================= RECIPE (editor) ================= */
 let editor = null;
@@ -1043,9 +1142,9 @@ function makeEditor(d, srcId) {
       '<td class="n" data-pc="unit" data-h="Cost per unit"></td><td class="n" data-pc="item" data-h="Per item"></td><td class="n" data-pc="batch" data-h="Per batch"></td><td style="width:44px"><button class="link" data-act="pack-del" data-i="' + i + '" aria-label="Remove packaging">✕</button></td></tr>';
     const ex = d.extraCosts || [];
     return '<div class="top"><div><p><a href="#recipes">← Recipes</a></p><h1 id="edTitle">' + esc(d.name || 'New recipe') + '</h1><p>' + (d.version ? 'Version ' + esc(d.version) + ' · created ' + fdate(d.created) + ' · edited ' + fdate(d.modified) : 'Not saved yet') + (d.archived ? ' · <span class="tag mid">archived</span>' : '') + '</p></div>' +
-      '<div class="row"><span id="dirty" class="small muted"></span><button class="btn pri" data-act="rec-save">Save</button>' + (srcId !== 'new' ? '<button class="btn" data-act="rec-dup">Duplicate</button><button class="btn" data-act="rec-arch">' + (d.archived ? 'Restore from archive' : 'Archive') + '</button><button class="btn warn" data-act="rec-del">Delete</button>' : '') + '</div></div>' + legend +
+      '<div class="row"><span id="dirty" class="small muted"></span><button class="btn pri" data-act="rec-save">Save</button>' + (srcId !== 'new' ? '<button class="btn" data-act="rec-dup">Duplicate</button><button class="btn" data-act="rec-arch">' + (d.archived ? 'Unarchive' : 'Archive') + '</button><button class="btn warn" data-act="rec-del">Delete</button>' : '') + '</div></div>' + legend +
       '<div class="split"><div class="grid">' +
-      '<div class="card"><h2>Product</h2><div class="fields">' + fld('Recipe name *', 'data-f="name" value="' + esc(d.name) + '" required', 'may be in Russian') +
+      '<div class="card"><h2>Product</h2><div class="fields">' + fld('Recipe name *', 'data-f="name" value="' + esc(d.name) + '" required') +
         '<label class="f"><span>Category</span><select data-f="category">' + REC_CATS.concat(d.category && !REC_CATS.includes(d.category) ? [d.category] : []).map(c => opt(c, c, d.category === c)).join('') + '</select></label></div>' +
         '<label class="f" style="margin-top:12px"><span>Description</span><textarea data-f="description">' + esc(d.description) + '</textarea></label></div>' +
       '<div class="card"><h2>Ingredients</h2><p class="small muted">Enter the quantity that goes into one batch. The cost comes from today\'s purchase price.</p><div class="scroll"><table class="lines"><thead><tr><th>Ingredient (purchased weight · price paid)</th><th>Used</th><th>Unit</th><th class="n">Unit cost</th><th class="n">Recipe cost</th><th></th></tr></thead><tbody id="lines">' + d.lines.map(lineRow).join('') + '</tbody></table></div><div id="lineTot" class="res" style="margin-top:10px"></div>' +
@@ -1116,7 +1215,7 @@ function makeEditor(d, srcId) {
     panel.innerHTML = '<h2>Price and profit</h2>' +
       '<div class="seg" role="group" aria-label="Pricing method" style="margin:4px 0 12px"><button data-act="method" data-m="margin" class="' + (p.method !== 'markup' ? 'on' : '') + '">By margin</button><button data-act="method" data-m="markup" class="' + (p.method === 'markup' ? 'on' : '') + '">By markup</button></div>' +
       '<div class="fields">' + fld(p.method === 'markup' ? 'Target markup, %' : 'Target gross margin, %', 'data-p="value" inputmode="decimal" value="' + esc(pctOut(p.value)) + '"', '<span id="eqv">' + eq + '</span>') +
-      '<label class="f"><span>Price rounding</span><select data-p="round">' + opt('none', 'No rounding', roundSel === 'none') + opt('1', 'To ₽1', roundSel === '1') + opt('5', 'To ₽5', roundSel === '5') + opt('10', 'To ₽10', roundSel === '10') + opt('50', 'To ₽50', roundSel === '50') + opt('custom', 'Custom step', roundSel === 'custom') + '</select></label>' +
+      '<label class="f"><span>Price rounding</span><select data-p="round">' + opt('none', 'No rounding', roundSel === 'none') + opt('1', 'To ₽1', roundSel === '1') + opt('5', 'To ₽5', roundSel === '5') + opt('10', 'To ₽10', roundSel === '10') + opt('50', 'To ₽50', roundSel === '50') + opt('100', 'To ₽100', roundSel === '100') + opt('custom', 'Custom step', roundSel === 'custom') + '</select></label>' +
       (roundSel === 'custom' ? fld('Step, ₽', 'data-p="step" inputmode="decimal" value="' + esc(numOut(r.step)) + '"') : '') +
       (r.mode !== 'none' ? '<label class="f"><span>Direction</span><select data-p="dir">' + opt('nearest', 'nearest', r.dir !== 'up' && r.dir !== 'down') + opt('up', 'up', r.dir === 'up') + opt('down', 'down', r.dir === 'down') + '</select></label>' : '') +
       '<label class="f"><span>Price from</span><select data-p="basis">' + opt('full', 'Full cost (all costs + packaging)', p.basis !== 'materials' && p.basis !== 'ingredients') + opt('materials', 'Ingredients + packaging only', p.basis === 'materials' || p.basis === 'ingredients') + '</select></label>' +
@@ -1233,7 +1332,7 @@ function mergeDialog(group) {
 VIEWS.packaging = {
   render() {
     const list = livePack().sort(byName);
-    return '<div class="top"><div><h1>Packaging</h1><p>Enter what you paid for a whole pack and how many units were in it. The cost per unit is worked out for you and used in every recipe that lists the item.</p></div><button class="btn pri" data-act="pack-new">Add packaging item</button></div>' +
+    return '<div class="top"><div><h1>Packaging</h1><p>Enter what you paid for a whole pack and how many units were in it. The cost per unit is worked out for you and used in every recipe that lists the item.</p></div><button class="btn pri" data-act="pack-new">Add packaging</button></div>' +
       '<div class="card">' + (list.length ? '<div class="scroll"><table class="stack"><thead><tr><th>Packaging item</th><th class="n">Total cost</th><th class="n">Units bought</th><th class="n">Cost per unit</th><th class="n">Price change</th><th>Used in (units per item sold)</th></tr></thead><tbody>' +
         list.map(p => { const c = E.ingredientCost(p), ch = E.priceChange(p); const used = live(S.rec).filter(r => (r.packaging || []).some(x => x.refId === p.id));
           return '<tr class="click" data-act="ing-edit" data-id="' + esc(p.id) + '"><td><b>' + esc(p.name) + '</b>' + (p.supplier ? '<br><span class="small muted">' + esc(p.supplier) + '</span>' : '') + '</td><td class="n">' + rub(num(p.purchasePrice)) + '</td><td class="n">' + (isNum(num(p.purchaseQty)) ? nf(0, 0).format(num(p.purchaseQty)) : '—') + '</td><td class="n">' + (c.ok ? '<b>' + rub(c.effectiveCostPerBase, 4) + '</b>' : '<span class="tag bad">' + esc(c.errors[0].msg) + '</span>') + '</td><td class="n">' + (ch ? '<span class="tag ' + (ch.change > 0 ? 'bad' : 'ok') + '">' + (ch.change > 0 ? '+' : '') + pct(ch.change) + '</span>' : '<span class="muted small">—</span>') + '</td><td class="small">' + (used.map(r => esc(r.name) + ' (' + r.packaging.filter(x => x.refId === p.id).map(x => numOut(num(x.unitsPerItem))).join('+') + ')').join(', ') || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">No packaging items yet. Add containers, jars, lids, boxes, capsules or bags.</div>') + '</div>';
@@ -1267,48 +1366,57 @@ function packDialog(id, afterSave) {
 }
 
 /* ================= PRICE CALCULATOR ================= */
-const PC = { src: '', cost: null, pack: null, weight: 500, method: 'margin', value: null, round: 'step10', dir: 'nearest', scen: '30, 35, 40, 45, 50, 55, 60, 65, 70, 75' };
+const PC = { src: '', q: '', cat: 'all', weight: null, margin: null, step: 10 };
+function pcSelect(id) {
+  const r = S.rec[id]; if (!r) return;
+  const a = analyze(r); PC.src = id;
+  PC.weight = a.c.portionWeightG || 500;
+  PC.margin = isNum(a.pr.targetMargin) ? a.pr.targetMargin : S.settings.defaultMargin;
+  const st = a.pricing.rounding && a.pricing.rounding.mode !== 'none' ? +a.pricing.rounding.step : 10; PC.step = [1, 5, 10, 50, 100].includes(st) ? st : 10;
+}
 VIEWS.pricing = {
   render() {
-    if (PC.value === null) PC.value = S.settings.defaultMargin;
-    const recs = live(S.rec).filter(r => !r.archived).sort(byName);
-    return '<div class="top"><div><h1>Price calculator</h1><p>Price any pack size by margin or markup, packaging included, like the calculators in the sheet tabs but with input checks.</p></div></div>' + legend +
-      '<div class="split"><div class="card"><div class="fields"><label class="f"><span>Cost from</span><select id="pcSrc">' + opt('', 'Enter cost per gram by hand', !PC.src) + recs.map(r => opt(r.id, r.name, PC.src === r.id)).join('') + '</select></label>' +
-      '<div id="pcCost" style="display:contents"></div>' + fld('Selling weight, g', 'id="pcW" inputmode="decimal" value="' + esc(numOut(PC.weight)) + '"', 'weight of the pack you sell') + '</div>' +
-      '<div class="seg" style="margin:16px 0 12px"><button data-act="pc-m" data-m="margin" class="' + (PC.method === 'margin' ? 'on' : '') + '">By margin</button><button data-act="pc-m" data-m="markup" class="' + (PC.method === 'markup' ? 'on' : '') + '">By markup</button></div>' +
-      '<div class="fields">' + fld(PC.method === 'margin' ? 'Target gross margin, %' : 'Target markup, %', 'id="pcV" inputmode="decimal" value="' + esc(pctOut(PC.value)) + '"', '<span id="pcEq"></span>') +
-      '<label class="f"><span>Rounding</span><select id="pcR">' + [['none', 'No rounding'], ['step1', 'To ₽1'], ['step5', 'To ₽5'], ['step10', 'To ₽10'], ['step50', 'To ₽50']].map(([v, l]) => opt(v, l, PC.round === v)).join('') + '</select></label>' +
-      '<label class="f"><span>Direction</span><select id="pcD">' + opt('nearest', 'nearest', PC.dir === 'nearest') + opt('up', 'up', PC.dir === 'up') + opt('down', 'down', PC.dir === 'down') + '</select></label></div>' +
-      '<div id="pcOut" style="margin-top:16px"></div></div>' +
-      '<div class="grid"><div class="card"><h2>Compare margins</h2>' + fld('Target margins, %', 'id="pcS" value="' + esc(PC.scen) + '"', 'separate with commas or spaces') + '<div id="pcScen" style="margin-top:12px"></div></div>' +
-      '<div class="card"><h2>Price positioning</h2><p class="small muted">From the "Target Chart" tab of your sheet.</p>' + ((S.settings.positioning || []).length ? '<table><thead><tr><th>Positioning</th><th class="n">Margin</th><th class="n">Markup</th></tr></thead><tbody>' + S.settings.positioning.map(p => '<tr><td>' + esc(p.label) + '</td><td class="n">' + esc(p.margin) + '</td><td class="n">' + esc(p.markup) + '</td></tr>').join('') + '</tbody></table>' : '<p class="muted">Not set.</p>') + '</div></div></div>';
+    if (PC.src && !S.rec[PC.src]) PC.src = '';
+    return '<div class="narrow"><div class="top"><div><h1>Price calculator</h1><p>Choose a recipe. Its costs are filled in for you; just set the weight, margin and rounding.</p></div></div>' +
+      '<div class="card" style="margin-bottom:18px"><input id="pcQ" type="search" placeholder="Search by name" value="' + esc(PC.q) + '" aria-label="Search recipes by name" style="margin-bottom:14px"><div id="pcCats">' + catPills(PC.cat, false) + '</div><div id="pcList"></div></div>' +
+      '<div id="pcBody"></div></div>';
   },
   after() {
-    const upd = () => {
-      PC.src = $('#pcSrc').value; PC.weight = num($('#pcW').value); PC.value = pctIn($('#pcV').value); PC.round = $('#pcR').value; PC.dir = $('#pcD').value; PC.scen = $('#pcS').value;
-      let cpg = null, pack = null, note = '';
-      if (PC.src) { const a = analyze(S.rec[PC.src]); cpg = a.c.costPerGram; pack = a.c.packagingPerItem; $('#pcCost').innerHTML = out('Product cost per gram', rubg(cpg)) + out('Packaging per pack', rub(pack), 'from the recipe'); if (!a.c.ok) note = msgs(a.c.errors, 'err'); }
-      else { if (!$('#pcC')) { $('#pcCost').innerHTML = fld('Product cost per gram, ₽', 'id="pcC" inputmode="decimal" value="' + esc(numOut(PC.cost)) + '"') + fld('Packaging per pack, ₽', 'id="pcP" inputmode="decimal" value="' + esc(numOut(PC.pack)) + '"', 'container, lid, label…'); $('#pcC').oninput = upd; $('#pcP').oninput = upd; }
-        PC.cost = num($('#pcC').value); PC.pack = num($('#pcP').value); cpg = PC.cost; pack = PC.pack; }
-      $('#pcEq').textContent = PC.method === 'margin' ? 'Equals a markup of ' + pct(E.marginToMarkup(PC.value)) : 'Equals a margin of ' + pct(E.markupToMargin(PC.value));
-      const w = PC.weight; let h = note;
-      if (!(w > 0)) { h += msgs(['Enter a selling weight above zero'], 'err'); $('#pcScen').innerHTML = ''; }
-      else if (isNum(pack) && pack < 0) { h += msgs(['Packaging cannot be negative'], 'err'); $('#pcScen').innerHTML = ''; }
+    const list = () => { const L = recFilter(PC.q, PC.cat); $('#pcList').innerHTML = L.length ? '<div class="pills wrap" role="radiogroup" aria-label="Recipe" style="margin-bottom:0">' + L.map(r => '<button type="button" class="pill" role="radio" data-rec="' + esc(r.id) + '" aria-checked="' + (PC.src === r.id) + '"><i class="rd"></i>' + esc(r.name) + '</button>').join('') + '</div>' : '<p class="muted">No recipes found.</p>'; };
+    const body = () => {
+      const el = $('#pcBody');
+      if (!PC.src) { el.innerHTML = '<div class="card empty">Choose a recipe above to start.</div>'; return; }
+      const r = S.rec[PC.src], a = analyze(r), c = a.c, s = lastSale(r.id);
+      el.innerHTML = '<div class="card" style="margin-bottom:18px"><h2>' + esc(r.name) + '</h2>' + legend +
+        '<div class="fields">' + out('Cost per gram', rubg(c.costPerGram)) + out('Packaging per pack', rub(c.packagingPerItem)) + out('Usual pack weight', g(c.portionWeightG)) + out('Last sold for', s ? rub(num(s.price)) + ' · ' + g(num(s.weightG)) : 'no sales yet') + '</div>' +
+        (c.ok ? '' : msgs(c.errors, 'err')) +
+        '<div class="fields" style="margin-top:20px">' + fld('Selling weight, g', 'id="pcW" inputmode="decimal" value="' + esc(numOut(PC.weight)) + '"') + fld('Target gross margin, %', 'id="pcM" inputmode="decimal" value="' + esc(pctOut(PC.margin)) + '"', '<span id="pcEq"></span>') + '</div>' +
+        '<label class="f" style="margin-top:16px"><span>Round the price to</span></label><div id="pcR" style="margin-top:8px">' + pillsHtml('round', [[1, '₽1'], [5, '₽5'], [10, '₽10'], [50, '₽50'], [100, '₽100']].map(([v, l]) => [String(v), l]), String(PC.step)).replace('class="pills"', 'class="pills wrap"') + '</div></div>' +
+        '<div id="pcOut"></div>';
+      $('#pcW').oninput = () => { PC.weight = num($('#pcW').value); calc(); };
+      $('#pcM').oninput = () => { PC.margin = pctIn($('#pcM').value); calc(); };
+      $('#pcR').onclick = e => { const b = e.target.closest('[data-pill]'); if (!b) return; PC.step = +b.dataset.pill; $$('#pcR .pill').forEach(x => x.setAttribute('aria-checked', x === b)); calc(); };
+      calc();
+    };
+    const calc = () => {
+      const r = S.rec[PC.src], c = analyze(r).c, w = PC.weight; let h = '';
+      $('#pcEq').textContent = isNum(PC.margin) && PC.margin < 1 ? 'Equals a markup of ' + pct(E.marginToMarkup(PC.margin)) : '';
+      if (!(w > 0)) h = msgs(['Enter a selling weight above zero'], 'err');
       else {
-        const prod = isNum(cpg) ? cpg * w : null, pk = isNum(pack) ? pack : 0;
-        const cost = isNum(prod) ? prod + pk : null;
-        const p = E.priceFromCost(cost, PC.method, PC.value);
-        const rule = PC.round === 'none' ? { mode: 'none' } : { mode: 'step', step: +PC.round.slice(4), dir: PC.dir };
-        h += msgs(p.errors, 'err') + msgs(p.warnings, 'warn');
+        const prod = isNum(c.costPerGram) ? c.costPerGram * w : null, pk = isNum(c.packagingPerItem) ? c.packagingPerItem : 0, cost = isNum(prod) ? prod + pk : null;
+        const p = E.priceFromCost(cost, 'margin', PC.margin), rule = { mode: 'step', step: PC.step, dir: 'nearest' };
+        h += msgs(p.ok ? [] : p.errors, 'err') + msgs(p.warnings, 'warn');
         if (p.ok) { const fin = E.roundPrice(p.price, rule), an = E.analyzePrice(cost, fin);
-          h += '<div class="price-hero"><small>Price for ' + g(w) + '</small><div class="big">' + rub(fin) + '</div><small>exact ' + rub(p.price) + '</small></div><dl class="res"><dt>Product cost of ' + g(w) + '</dt><dd>' + rub(prod) + '</dd><dt>Packaging</dt><dd>' + rub(pk) + '</dd><dt><b>Total cost</b></dt><dd><b>' + rub(cost) + '</b></dd><dt>Gross profit</dt><dd>' + rub(an.grossProfit) + '</dd><dt>Actual margin</dt><dd>' + pct(an.margin) + '</dd><dt>Actual markup</dt><dd>' + pct(an.markup) + '</dd><dt>Price per kg</dt><dd>' + rub(fin / w * 1000) + '</dd></dl>'; }
-        const ms = PC.scen.split(/[\s,;]+/).map(x => pctIn(x)).filter(x => isNum(x));
-        $('#pcScen').innerHTML = cost ? '<table class="stack"><thead><tr><th>Margin</th><th class="n">Markup</th><th class="n">Exact price</th><th class="n">Rounded</th><th class="n">Profit</th></tr></thead><tbody>' + ms.map(m => { const pp = E.priceFromCost(cost, 'margin', m); if (!pp.ok) return '<tr><td>' + pct(m, 0) + '</td><td colspan="4">' + esc(pp.errors[0].msg) + '</td></tr>'; const f = E.roundPrice(pp.price, rule); return '<tr><td>' + pct(m, 0) + '</td><td class="n">' + pct(pp.markup, 0) + '</td><td class="n">' + rub(pp.price) + '</td><td class="n"><b>' + rub(f) + '</b></td><td class="n">' + rub(f - cost) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">A cost is needed.</p>';
+          h += '<div class="price-hero"><small>Price for ' + g(w) + '</small><div class="big">' + rub(fin, 0) + '</div><small>exact ' + rub(p.price) + ' · margin ' + pct(an.margin) + ' · markup ' + pct(an.markup) + '</small></div>' +
+            '<div class="card"><dl class="res"><dt>Product cost of ' + g(w) + '</dt><dd>' + rub(prod) + '</dd><dt>Packaging</dt><dd>' + rub(pk) + '</dd><dt><b>Total cost</b></dt><dd><b>' + rub(cost) + '</b></dd><dt>Gross profit</dt><dd>' + rub(an.grossProfit) + '</dd><dt>Gross margin</dt><dd>' + pct(an.margin) + '</dd><dt>Markup</dt><dd>' + pct(an.markup) + '</dd><dt>Price per kg</dt><dd>' + rub(fin / w * 1000) + '</dd></dl>' +
+            '<h3 style="margin-top:20px">Other margins</h3><table><thead><tr><th>Margin</th><th class="n">Price</th><th class="n">Profit</th></tr></thead><tbody>' + [0.4, 0.5, 0.6, 0.65, 0.7, 0.75].map(m => { const q = E.priceFromCost(cost, 'margin', m); const f = E.roundPrice(q.price, rule); return '<tr' + (Math.abs(m - PC.margin) < 1e-9 ? ' style="font-weight:700"' : '') + '><td>' + pct(m, 0) + '</td><td class="n">' + rub(f, 0) + '</td><td class="n">' + rub(f - cost) + '</td></tr>'; }).join('') + '</tbody></table></div>'; }
       }
       $('#pcOut').innerHTML = h;
     };
-    ['#pcSrc', '#pcW', '#pcV', '#pcR', '#pcD', '#pcS'].forEach(s => { $(s).oninput = upd; $(s).onchange = upd; });
-    upd();
+    $('#pcQ').oninput = () => { PC.q = $('#pcQ').value; list(); };
+    $('#pcCats').onclick = e => { const b = e.target.closest('[data-pill]'); if (!b) return; PC.cat = b.dataset.pill; $('#pcCats').innerHTML = catPills(PC.cat, false); list(); };
+    $('#pcList').onclick = e => { const b = e.target.closest('[data-rec]'); if (!b) return; pcSelect(b.dataset.rec); list(); body(); $('#pcBody').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    list(); body();
   }
 };
 
@@ -1391,7 +1499,7 @@ const RECON_NOTES = {
 VIEWS.audit = {
   render() {
     const recs = live(S.rec).filter(r => r.sheet);
-    return '<div class="top"><div><h1>Sheet audit: "Домашняя Еда"</h1><p>What the sheet contained, which errors were found and fixed, and how its figures compare with the app.</p></div></div>' +
+    return '<div class="top"><div><h1>Sheet audit</h1><p>What the sheet contained, which errors were found and fixed, and how its figures compare with the app.</p></div></div>' +
       '<div class="grid g2" style="margin-bottom:16px"><div class="card"><h2>How the sheet works</h2><ul class="small"><li><b>One tab per recipe</b>: ingredient, weight bought, price paid, cost per gram = price ÷ weight, weight used, cost = weight used × cost per gram. "Cost per Gram" = recipe cost ÷ total weight used.</li><li><b>Gross Margin Calculator</b>: target margin and "Selling Weight", the weight of the pack being priced. Price = cost ÷ (1 − margin). The formula is correct.</li><li><b>Markup Calculator</b>: a second "Selling Weight" (mostly a template 500 g). Price = cost × (1 + markup). The formula is correct.</li><li>The "1 Kilogram" / "Half Kilogram" cells under "Cost per Gram" are <b>selling prices</b> per kg and per 500 g from the margin calculator, not costs.</li><li><b>Cost Price Sheet</b>: cost per 1 g / 500 g / 1 kg by recipe. <b>Daily Sales</b>: sales with a hand-typed cost per gram. <b>Monthly Sales</b>: an August 2026 total, typed by hand. <b>Target Chart</b>: margin and markup guide (its conversions are correct).</li></ul></div>' +
       '<div class="card"><h2>Errors found, and what the app does</h2><ul class="ins small">' + [
         ['bad', 'Cost Price Sheet: "Cutlets" points at Soup!G9 and shows ₽0.2532/g instead of ₽0.3940/g (36 % too low). Fixed: every cost is calculated from the recipe itself.'],
@@ -1419,22 +1527,24 @@ VIEWS.settings = {
     const st = S.settings, r = st.rounding || {};
     const trash = [].concat(Object.values(S.ing).filter(x => x.deleted).map(x => ['ing', x, x.kind === 'packaging' ? 'Packaging' : 'Ingredient']), Object.values(S.rec).filter(x => x.deleted).map(x => ['rec', x, 'Recipe']), Object.values(S.sales).filter(x => x.deleted).map(x => ['sales', x, 'Sale']));
     return '<div class="top"><div><h1>Settings & backup</h1><p>Defaults, Excel export, backups, the bin and a calculation self-test.</p></div></div><div class="grid g2">' +
-      '<div class="card"><h2>Where your data is</h2><p>Everything is stored <b>only on this device</b>, inside this app\'s storage in the browser. Nothing is uploaded: there is no account and no cloud copy. Another phone or tablet will not see this data unless you move a backup file to it.</p><p class="small muted">' + (S.mode === 'idb' ? 'Storage: IndexedDB.' : 'Storage: localStorage.') + (S.persisted ? ' The browser has granted persistent storage.' : ' Persistent storage was not granted, so the browser may clear it if the device runs low on space.') + (S.savedAt ? ' Last saved ' + esc(new Date(S.savedAt).toLocaleString('en-GB')) + '.' : '') + '</p><p class="msg warn">Uninstalling the app or clearing the browser\'s site data deletes it. Download a backup every week and keep it somewhere safe.</p>' +
-      '<div class="row"><button class="btn pri" data-act="backup">Download backup (.json)</button><label class="btn">Restore or load data file<input type="file" accept=".json,application/json" data-restore hidden></label></div></div>' +
-      '<div class="card"><h2>Original recipes</h2><p class="small muted">The app starts with the 16 recipes from your "Домашняя Еда" sheet, corrected. If you delete some by mistake, this adds back whatever is missing. It never changes recipes or prices you have edited.</p><button class="btn" data-act="seed">Add back missing original recipes</button></div>' +
-      '<div class="card"><h2>Excel export for printing</h2><p>One workbook with a summary, pricing strategies at 30–75 % margin, a costing sheet for every recipe (ingredients, packaging, other costs, prices), ingredients, packaging, the sales log and monthly totals.</p><button class="btn pri" data-act="xlsx">Export to Excel (.xlsx)</button></div>' +
+      '<div class="card"><h2>Where your data is</h2><p class="small" id="store"></p><p>Everything is stored <b>only on this device</b>, inside this app\'s storage in the browser. Nothing is uploaded: there is no account and no cloud copy. Another phone or tablet will not see this data unless you move a backup file to it.</p><p class="small muted">' + (S.mode === 'idb' ? 'Storage: IndexedDB.' : 'Storage: localStorage.') + (S.persisted ? ' The browser has granted persistent storage.' : ' Persistent storage was not granted, so the browser may clear it if the device runs low on space.') + (S.savedAt ? ' Last saved ' + esc(new Date(S.savedAt).toLocaleString('en-GB')) + '.' : '') + '</p><p class="msg warn">Uninstalling the app or clearing the browser\'s site data deletes it. Download a backup every week and keep it somewhere safe.</p>' +
+      '<div class="row"><button class="btn pri" data-act="backup">Download backup</button><label class="btn">Restore backup<input type="file" accept=".json,application/json" data-restore hidden></label></div></div>' +
+      '<div class="card"><h2>Original recipes</h2><p class="small muted">The app starts with the 16 recipes from your original Google Sheet, corrected. If you delete some by mistake, this adds back whatever is missing. It never changes recipes or prices you have edited.</p><button class="btn" data-act="seed">Restore originals</button></div>' +
+      '<div class="card"><h2>Excel export for printing</h2><p>One workbook with a summary, pricing strategies at 30–75 % margin, a costing sheet for every recipe (ingredients, packaging, other costs, prices), ingredients, packaging, the sales log and monthly totals.</p><button class="btn pri" data-act="xlsx">Export to Excel</button></div>' +
       '<div class="card"><h2>Defaults for new recipes</h2><form id="setF"><div class="fields">' + fld('Target gross margin, %', 'name="defaultMargin" inputmode="decimal" value="' + esc(pctOut(st.defaultMargin)) + '"') +
-      '<label class="f"><span>Price rounding</span><select name="round">' + [['none', 'No rounding'], ['1', 'To ₽1'], ['5', 'To ₽5'], ['10', 'To ₽10'], ['50', 'To ₽50']].map(([v, l]) => opt(v, l, (r.mode === 'none' ? 'none' : String(r.step)) === v)).join('') + '</select></label>' +
+      '<label class="f"><span>Price rounding</span><select name="round">' + [['none', 'No rounding'], ['1', 'To ₽1'], ['5', 'To ₽5'], ['10', 'To ₽10'], ['50', 'To ₽50'], ['100', 'To ₽100']].map(([v, l]) => opt(v, l, (r.mode === 'none' ? 'none' : String(r.step)) === v)).join('') + '</select></label>' +
       fld('Tolerance around the target, points', 'name="tolerance" inputmode="decimal" value="' + esc(pctOut(st.tolerance)) + '"') + fld('Flag prices below this margin, %', 'name="reviewMargin" inputmode="decimal" value="' + esc(pctOut(st.reviewMargin)) + '"') + '</div><button class="btn pri" style="margin-top:12px">Save settings</button></form></div>' +
       '<div class="card"><h2>Import ingredients from CSV</h2><p class="small muted">Columns: name; category; quantity; unit (g, kg, ml, l, pcs); price; supplier; date. Separator: semicolon or comma. Matching names get a new price, added to their history.</p><label class="btn">Choose CSV<input type="file" accept=".csv,text/csv" id="csvIn" hidden></label></div>' +
-      '<div class="card"><h2>Bin (' + trash.length + ')</h2>' + (trash.length ? '<table class="stack"><thead><tr><th>Type</th><th>Name</th><th>Deleted</th><th></th></tr></thead><tbody>' + trash.map(([k, x, t]) => '<tr><td>' + t + '</td><td>' + esc(x.name || (x.productName + ' ' + fdate(x.date))) + '</td><td>' + fdate(x.deletedAt) + '</td><td class="row"><button class="btn sm" data-act="restore-item" data-k="' + k + '" data-id="' + esc(x.id) + '">Restore</button><button class="btn sm warn" data-act="purge" data-k="' + k + '" data-id="' + esc(x.id) + '">Delete for good</button></td></tr>').join('') + '</tbody></table>' : '<p class="muted">Empty. Deleted records come here and can be restored.</p>') + '</div>' +
+      '<div class="card"><h2>Bin (' + trash.length + ')</h2>' + (trash.length ? '<table class="stack"><thead><tr><th>Type</th><th>Name</th><th>Deleted</th><th></th></tr></thead><tbody>' + trash.map(([k, x, t]) => '<tr><td>' + t + '</td><td>' + esc(x.name || (x.productName + ' ' + fdate(x.date))) + '</td><td>' + fdate(x.deletedAt) + '</td><td class="row"><button class="btn sm" data-act="restore-item" data-k="' + k + '" data-id="' + esc(x.id) + '">Restore</button><button class="btn sm warn" data-act="purge" data-k="' + k + '" data-id="' + esc(x.id) + '">Delete</button></td></tr>').join('') + '</tbody></table>' : '<p class="muted">Empty. Deleted records come here and can be restored.</p>') + '</div>' +
+      '<div class="card"><h2>Sheet audit</h2><p class="small muted">What was wrong in the original Google Sheet and how each figure was corrected.</p><a class="btn" href="#audit">Open sheet audit</a></div>' +
       '<div class="card"><h2>Calculation self-test</h2><p class="small muted">The same automated tests used during development: cost, packaging, margin, markup, rounding, unit conversion and edge cases, checked against answers worked out by hand.</p><button class="btn" data-act="selftest">Run self-test</button><div id="testOut"></div></div>' +
-      '<div class="card"><h2>Erase this device</h2><p class="small muted">Deletes every ingredient, packaging item, recipe, sale and setting from this device. Download a backup first.</p><button class="btn warn" data-act="wipe">Erase all data</button></div></div>';
+      '<div class="card"><h2>Erase this device</h2><p class="small muted">Deletes every ingredient, packaging item, recipe, sale and setting from this device. Download a backup first.</p><button class="btn warn" data-act="wipe">Erase all</button></div></div>';
   },
   after() {
     $('#setF').onsubmit = e => { e.preventDefault(); const o = Object.fromEntries(new FormData(e.target)); const m = pctIn(o.defaultMargin), t = pctIn(o.tolerance), rv = pctIn(o.reviewMargin);
       if (!(isNum(m) && m >= 0 && m < 1)) return toast('The default margin must be 0 to 99.9 %', 1); if (!(isNum(t) && t >= 0)) return toast('Tolerance must be 0 or more', 1); if (!(isNum(rv) && rv >= 0 && rv < 1)) return toast('The flag margin must be 0 to 99.9 %', 1);
       putSettings({ defaultMargin: m, tolerance: t, reviewMargin: rv, rounding: o.round === 'none' ? { mode: 'none' } : { mode: 'step', step: +o.round, dir: 'nearest' } }).then(() => toast('Settings saved')); };
+    storeBadge();
     $('#csvIn').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(csvImport); e.target.value = ''; };
   }
 };
@@ -1449,7 +1559,7 @@ async function saveFile(name, blob) {
   toast('Saved ' + name + ' to Downloads');
 }
 function restoreDialog(o) {
-  if (!o || !/^(ladno|ЛАДНО)$/.test(o.app) || !Array.isArray(o.ingredients) || !Array.isArray(o.recipes)) return toast('This is not a ЛАДНО backup or data file', 1);
+  if (!o || !/^(ladno|ЛАДНО)$/.test(o.app) || !Array.isArray(o.ingredients) || !Array.isArray(o.recipes)) return toast('This is not a LADNO backup file', 1);
   const nI = o.ingredients.filter(x => x.kind !== 'packaging').length, nP = o.ingredients.length - nI, nR = o.recipes.length, nS = (o.sales || []).length;
   confirmDlg('Load this file?', '<p>File from ' + fdate((o.exportedAt || '').slice(0, 10)) + ': ' + nI + ' ingredients, ' + nP + ' packaging items, ' + nR + ' recipes, ' + nS + ' sales.</p><p class="msg warn">Records with the same ID are replaced by the file\'s version. Records that are not in the file stay. If unsure, download a backup of this device first.</p>', 'Load', async () => {
     const bad = x => !x || typeof x.id !== 'string' || !/^[A-Za-z0-9_.~:@+-]{1,120}$/.test(x.id);
@@ -1522,9 +1632,9 @@ function recipeSheet(a) {
 }
 async function exportXlsx() {
   if (!window.XLSX) { toast('Preparing the workbook…'); await loadScript('xlsx.full.min.js'); }
-  const wb = XLSX.utils.book_new(); wb.Props = { Title: 'ЛАДНО costs and pricing', CreatedDate: new Date() };
+  const wb = XLSX.utils.book_new(); wb.Props = { Title: 'LADNO costs and pricing', CreatedDate: new Date() };
   const A = live(S.rec).filter(r => !r.archived).sort(byName).map(r => analyze(r));
-  const sum = [{ v: ['ЛАДНО: costs and pricing, exported ' + fdate(today())] }, { v: [] }, { v: ['Recipe', 'Category', 'Finished batch, g', 'Item weight, g', 'Items per batch', 'Ingredients', 'Other costs + overhead', 'Packaging per batch', 'Total batch cost', 'Cost per gram (product)', 'Packaging per item', 'Item cost', 'Method', 'Target margin', 'Target markup', 'Item price (rounded)', 'Gross profit per item', 'Actual margin', 'Actual markup', 'Current price', 'Margin at current price', 'Status'] }];
+  const sum = [{ v: ['LADNO: costs and pricing, exported ' + fdate(today())] }, { v: [] }, { v: ['Recipe', 'Category', 'Finished batch, g', 'Item weight, g', 'Items per batch', 'Ingredients', 'Other costs + overhead', 'Packaging per batch', 'Total batch cost', 'Cost per gram (product)', 'Packaging per item', 'Item cost', 'Method', 'Target margin', 'Target markup', 'Item price (rounded)', 'Gross profit per item', 'Actual margin', 'Actual markup', 'Current price', 'Margin at current price', 'Status'] }];
   A.forEach(a => { const c = a.c, p = a.pr; sum.push([a.r.name, a.r.category, c.finishedWeightG, c.portionWeightG, c.portions, c.ingredientCost, c.ok ? c.otherDirectCost + c.overheadCost : null, c.packagingBatch, c.totalBatchCost, c.costPerGram, c.packagingPerItem, c.portionCost, p.method === 'markup' ? 'Markup' : 'Margin', p.targetMargin, p.targetMarkup, p.finalPortion, p.gpPortion, p.actualMargin, p.actualMarkup, p.current ? p.current.price : null, p.current ? p.current.margin : null, c.ok ? (p.ok ? 'Costed' : p.errors.map(e => e.msg).join(' | ')) : c.errors.map(e => e.msg).join(' | ')]); });
   XLSX.utils.book_append_sheet(wb, xsheet(sum, [null, null, 'g', 'g', 'n', 'rub', 'rub', 'rub', 'rub', 'rubg', 'rub', 'rub', null, 'pct', 'pct', 'rub', 'rub', 'pct', 'pct', 'rub', 'pct'], [28, 16, 11, 10, 9, 12, 12, 12, 13, 12, 11, 12, 8, 9, 9, 12, 12, 9, 9, 11, 10, 40]), 'Summary');
   const ms = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75];
@@ -1558,7 +1668,7 @@ function installBox() {
   else el.innerHTML = '';
 }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; installBox(); });
-window.addEventListener('appinstalled', () => { deferredInstall = null; installBox(); toast('ЛАДНО is installed'); });
+window.addEventListener('appinstalled', () => { deferredInstall = null; installBox(); toast('LADNO is installed'); });
 
 /* ================= events ================= */
 document.addEventListener('click', async e => {
@@ -1570,9 +1680,9 @@ document.addEventListener('click', async e => {
   if (a === 'pack-new') return packDialog(null);
   if (a === 'ing-edit') return ingDialog(t.dataset.id);
   if (a === 'merge') { e.stopPropagation(); return mergeDialog(t.dataset.g); }
-  if (a === 'pc-m') { PC.method = t.dataset.m; return render(); }
+  if (a === 'price-it') { pcSelect(t.dataset.id); return; }
   if (a === 'install') { if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; installBox(); } return; }
-  if (a === 'ios-install') return openDlg('<h2>Install on iPhone or iPad</h2><ol><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol><p class="small muted">The ЛАДНО logo appears on your home screen and the app opens full screen, works offline, and keeps its data on this device.</p><div class="row" style="justify-content:flex-end"><button class="btn pri" data-act="dlg-close">OK</button></div>');
+  if (a === 'ios-install') return openDlg('<h2>Install on iPhone or iPad</h2><ol><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol><p class="small muted">The logo appears on your home screen and the app opens full screen, works offline, and keeps its data on this device.</p><div class="row" style="justify-content:flex-end"><button class="btn pri" data-act="dlg-close">OK</button></div>');
   if (a === 'sale-del') { const s = S.sales[t.dataset.id]; return confirmDlg('Delete this sale?', esc(fdate(s.date) + ' · ' + (s.productName || '') + ' · ' + rub(num(s.price))) + '. It moves to the bin.', 'Delete', () => put('sales', Object.assign(clone(s), { deleted: true, deletedAt: new Date().toISOString() })), true); }
   if (a === 'restore-item') return put(t.dataset.k, Object.assign(clone(S[t.dataset.k][t.dataset.id]), { deleted: false, deletedAt: null })).then(() => toast('Restored'));
   if (a === 'purge') { const x = S[t.dataset.k][t.dataset.id]; return confirmDlg('Delete for good?', '"' + esc(x.name || x.productName) + '" will be deleted and cannot be restored.', 'Delete for good', () => hardDelete(t.dataset.k, x.id), true); }
