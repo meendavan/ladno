@@ -93,6 +93,10 @@ main{max-width:1100px;margin:0 auto;padding:26px 16px calc(90px + env(safe-area-
 .pill .rd{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;display:inline-block;position:relative;opacity:.8}
 .pill[aria-checked=true] .rd::after{content:"";position:absolute;inset:3px;border-radius:50%;background:currentColor}
 .pills.wrap{flex-wrap:wrap;overflow:visible}
+.rseg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--calc);margin-bottom:12px}
+.rseg .pill{height:36px;padding:0;justify-content:center;font-size:14px;border-radius:10px;background:transparent;border-color:transparent}
+.rseg .pill[aria-checked=true]{background:var(--brand);color:#fff}
+.dlgact{flex-wrap:nowrap}.dlgact .btn{padding-left:16px;padding-right:16px}
 /* forms */
 label.f{display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--muted)}
 label.f>span{font-weight:650}
@@ -285,14 +289,81 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
   }
 
   /* ---------- ingredients & packaging items ---------- */
-  function purchaseOf(ing, usePrevious) {
-    if (usePrevious) { var h = (ing && ing.history) || []; if (h.length >= 2) return h[h.length - 2]; }
+  /* ---------- purchases (price history) ----------
+   * Every purchase is kept in ing.history: { id, date, purchaseQty, purchaseUnit, purchasePrice, supplier, note }.
+   * Ordered by date; undated purchases count as older than dated ones and keep their entry order.
+   * The most recent purchase is the current price used for recipe costs. */
+  function purchases(ing) {
+    var h = ((ing && ing.history) || []).map(function (x, k) { return { x: x, k: k }; });
+    h.sort(function (a, b) { var da = a.x.date || '', db = b.x.date || ''; return da < db ? -1 : da > db ? 1 : a.k - b.k; });
+    return h.map(function (o) { return o.x; });
+  }
+  function purchaseOf(ing, usePrevious, asOf) {
+    var h = purchases(ing);
+    if (!h.length) return ing;
+    if (asOf) { var dated = h.filter(function (x) { return x.date && x.date <= asOf; }); if (dated.length) h = h.filter(function (x) { return !x.date || x.date <= asOf; }); }
+    if (usePrevious) return h.length >= 2 ? h[h.length - 2] : h[h.length - 1];
+    return h[h.length - 1];
+  }
+  // Copies the current (most recent) purchase onto the ingredient's own fields, which the screens show.
+  function syncCurrent(ing) {
+    var p = purchaseOf(ing);
+    if (p && p !== ing) { ing.purchaseQty = p.purchaseQty; ing.purchaseUnit = p.purchaseUnit; ing.purchasePrice = p.purchasePrice; ing.purchaseDate = p.date || null; if (p.supplier) ing.supplier = p.supplier; }
     return ing;
+  }
+  // Dated cost points for the price chart: [{ date, cost }] in cost per base unit (g, ml or piece), before wastage.
+  function priceSeries(ing) {
+    var out = [];
+    purchases(ing).forEach(function (h) { if (!h.date) return; var c = ingredientCost({ kind: ing.kind, purchaseQty: h.purchaseQty, purchaseUnit: h.purchaseUnit, purchasePrice: h.purchasePrice }); if (c.ok) out.push({ date: h.date, cost: c.costPerBase, unit: c.baseUnit, p: h }); });
+    return out;
+  }
+  function addDays(iso, n) { var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  // Price trend over a period ending today. days = null means all history.
+  function priceTrend(ing, days, today) {
+    var all = priceSeries(ing), undated = purchases(ing).filter(function (h) { return !h.date; }).length;
+    var start = days ? addDays(today, -days) : (all.length ? all[0].date : today);
+    var pts = all.filter(function (x) { return x.date >= start && x.date <= today; });
+    var before = all.filter(function (x) { return x.date < start; });
+    if (before.length) pts.unshift({ date: start, cost: before[before.length - 1].cost, unit: before[before.length - 1].unit, carried: true });
+    var first = all.length ? all[0].date : null;
+    var covers = !!first && (!days || first <= start);
+    var enough = pts.filter(function (x) { return !x.carried; }).length + (before.length ? 1 : 0) >= 2;
+    var r = { points: pts, start: start, end: today, first: first, covers: covers, enough: enough, undated: undated, dated: all.length };
+    if (pts.length >= 2) { var a = pts[0].cost, b = pts[pts.length - 1].cost; r.from = a; r.to = b; r.change = a ? b / a - 1 : null;
+      r.min = Math.min.apply(null, pts.map(function (x) { return x.cost; })); r.max = Math.max.apply(null, pts.map(function (x) { return x.cost; })); }
+    return r;
+  }
+  // Older data kept the same product as several ingredients ("Milk (1000 g · ₽95)", ...), one per price.
+  // This turns each such group into ONE ingredient whose purchases hold every price. Nothing is thrown away:
+  // the other records are kept in the bin with mergedInto, and recipes are pointed at the combined ingredient.
+  function consolidateIngredients(data, now) {
+    now = now || new Date().toISOString();
+    var ings = data.ingredients, groups = {}, order = [], moved = {}, report = [];
+    Object.keys(ings).forEach(function (id) { var i = ings[id]; if (i.deleted || !i.group) return; var g = i.kind + '|' + i.group; if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(i); });
+    order.forEach(function (g) {
+      var list = groups[g], keep = list[0], hist = [];
+      list.forEach(function (v) {
+        var tabs = /\(tabs?: ([^)]*)\)/.exec(v.notes || ''); var from = tabs ? 'sheet tab ' + tabs[1] : '';
+        var hs = (v.history && v.history.length) ? v.history : [{ date: v.purchaseDate || null, purchaseQty: v.purchaseQty, purchaseUnit: v.purchaseUnit, purchasePrice: v.purchasePrice, source: '' }];
+        hs.forEach(function (h) { hist.push({ id: h.id || (keep.id + '-p' + (hist.length + 1)), date: h.date || null, purchaseQty: h.purchaseQty, purchaseUnit: h.purchaseUnit, purchasePrice: h.purchasePrice, supplier: h.supplier || v.supplier || '', note: h.note || [h.source, from].filter(Boolean).join(', '), source: h.source || '' }); });
+        if (v !== keep) { moved[v.id] = keep.id; if (keep.wastagePct == null && v.wastagePct != null) keep.wastagePct = v.wastagePct; if (keep.gramsPerUnit == null && v.gramsPerUnit != null) keep.gramsPerUnit = v.gramsPerUnit; if (keep.densityGPerMl == null && v.densityGPerMl != null) keep.densityGPerMl = v.densityGPerMl; }
+      });
+      keep.name = keep.group; keep.group = null; keep.history = hist; keep.modified = now;
+      keep.notes = list.length > 1 ? 'Bought ' + list.length + ' times in the original sheet; every purchase is kept below.' : (keep.notes || '');
+      syncCurrent(keep);
+      list.forEach(function (v) { if (v !== keep) { v.deleted = true; v.deletedAt = now; v.mergedInto = keep.id; v.modified = now; } });
+      report.push({ id: keep.id, name: keep.name, purchases: hist.length });
+    });
+    Object.keys(data.recipes).forEach(function (id) { var r = data.recipes[id], ch = false;
+      (r.lines || []).forEach(function (l) { if (l.kind !== 'recipe' && moved[l.refId]) { l.refId = moved[l.refId]; ch = true; } });
+      (r.packaging || []).forEach(function (l) { if (moved[l.refId]) { l.refId = moved[l.refId]; ch = true; } });
+      if (ch) r.modified = now; });
+    return report;
   }
   // Cost per base unit (g, ml or piece). Packaging is bought in units: total cost ÷ units purchased.
   function ingredientCost(ing, opts) {
     opts = opts || {};
-    var p = purchaseOf(ing, opts.usePrevious) || {};
+    var p = purchaseOf(ing, opts.usePrevious, opts.asOf) || {};
     var errors = [];
     var qty = num(p.purchaseQty), price = num(p.purchasePrice), u = UNITS[p.purchaseUnit];
     var pack = ing && ing.kind === 'packaging';
@@ -308,7 +379,7 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
     return { ok: true, errors: [], baseUnit: BASE[u.dim], baseQty: baseQty, costPerBase: cpb, wastage: w / 100, effectiveCostPerBase: cpb / (1 - w / 100) };
   }
   function priceChange(ing) {
-    var h = (ing && ing.history) || [];
+    var h = purchases(ing);
     if (h.length < 2) return null;
     var a = ingredientCost(h[h.length - 2]), b = ingredientCost(h[h.length - 1]);
     if (!a.ok || !b.ok || a.baseUnit !== b.baseUnit || a.costPerBase === 0) return null;
@@ -347,16 +418,16 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
         if (stack.indexOf(sub.id) >= 0) { o.errors.push(err('cycle', 'Recipe refers to itself')); return; }
         var u = UNITS[ln.unit];
         if (!u || u.dim !== 'mass') { o.errors.push(err('unit_mass', 'Enter a sub-recipe in g or kg')); return; }
-        var sc = calcRecipe(sub, { ingredients: ings, recipes: recs, usePrevious: ctx.usePrevious, priceFactor: ctx.priceFactor, _stack: stack });
+        var sc = calcRecipe(sub, { ingredients: ings, recipes: recs, usePrevious: ctx.usePrevious, asOf: ctx.asOf, priceFactor: ctx.priceFactor, _stack: stack });
         if (!isNum(sc.subCostPerGram)) { o.errors.push(err('sub_incomplete', 'Sub-recipe cost not available: ' + ((sc.errors[0] && sc.errors[0].msg) || 'missing data'))); return; }
         o.weightG = o.qty * u.f; o.unitCost = sc.subCostPerGram; o.cost = o.weightG * sc.subCostPerGram; o.ok = true;
         foodCost += o.cost; rawWeight += o.weightG; return;
       }
       var ing = ings[ln.refId];
       if (!ing) { o.errors.push(err('ref_missing', 'Ingredient not found')); return; }
-      var ic = ingredientCost(ing, { usePrevious: ctx.usePrevious });
+      var ic = ingredientCost(ing, { usePrevious: ctx.usePrevious, asOf: ctx.asOf });
       if (!ic.ok) { o.errors = ic.errors.map(function (e) { return err(e.code, ing.name + ': ' + e.msg); }); return; }
-      var cv = convertToBase(o.qty, ln.unit, ing);
+      var cv = convertToBase(o.qty, ln.unit, Object.assign({}, ing, { purchaseUnit: (purchaseOf(ing, ctx.usePrevious, ctx.asOf) || ing).purchaseUnit }));
       if (!cv.ok) { o.errors.push(cv.error); return; }
       o.baseQty = cv.value; o.baseUnit = cv.unit; o.unitCost = ic.effectiveCostPerBase * factor; o.cost = cv.value * o.unitCost; o.ok = true;
       foodCost += o.cost;
@@ -370,6 +441,8 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
     if (unknownWeight) warnings.push(err('weight_unknown', unknownWeight + ' line(s) in pieces or ml have no known weight and are left out of the raw weight. Add a weight per piece or a density.'));
 
     var finished = num(recipe.finishedWeight), portionW = num(recipe.portionWeight), portionsIn = num(recipe.portions);
+    // Sold as one whole item (a loaf, a tray): the whole batch is one item, so the item cost is the batch cost.
+    if (recipe.soldWhole) { portionsIn = 1; if (isNum(finished) && finished > 0) portionW = finished; }
     if (finished === null) errors.push(err('finished_missing', 'Finished batch weight is missing: the cost per gram of finished product cannot be worked out without it'));
     else if (!isNum(finished) || finished <= 0) { errors.push(err('finished_invalid', 'Finished batch weight must be more than zero')); finished = null; }
     if (portionW === null) warnings.push(err('portion_missing', 'Item (selling) weight is missing: prices per item are not calculated'));
@@ -394,7 +467,7 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
       if (!it) { o.errors.push(err('ref_missing', 'Packaging item not found')); packErr++; return; }
       if (o.units === null) { o.errors.push(err('units_missing', 'Units per item missing')); packErr++; return; }
       if (!isNum(o.units) || o.units < 0) { o.errors.push(err('units_invalid', 'Units per item must be zero or more')); packErr++; return; }
-      var ic = ingredientCost(it, { usePrevious: ctx.usePrevious });
+      var ic = ingredientCost(it, { usePrevious: ctx.usePrevious, asOf: ctx.asOf });
       if (!ic.ok) { o.errors = ic.errors.map(function (e) { return err(e.code, it.name + ': ' + e.msg); }); packErr++; return; }
       if (ic.baseUnit !== 'pcs') { o.errors.push(err('pack_unit', it.name + ' is not bought in units')); packErr++; return; }
       o.unitCost = ic.effectiveCostPerBase * factor; o.perItem = o.units * o.unitCost; o.ok = true;
@@ -592,7 +665,7 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
 
   return {
     UNITS: UNITS, COST_CATS: COST_CATS, num: num, isNum: isNum, baseUnitOf: baseUnitOf, toGrams: toGrams, convertToBase: convertToBase,
-    ingredientCost: ingredientCost, priceChange: priceChange, costCatLabel: costCatLabel, calcRecipe: calcRecipe,
+    ingredientCost: ingredientCost, priceChange: priceChange, purchases: purchases, purchaseOf: purchaseOf, syncCurrent: syncCurrent, priceSeries: priceSeries, priceTrend: priceTrend, consolidateIngredients: consolidateIngredients, addDays: addDays, costCatLabel: costCatLabel, calcRecipe: calcRecipe,
     marginToMarkup: marginToMarkup, markupToMargin: markupToMargin, validatePct: validatePct, priceFromCost: priceFromCost,
     analyzePrice: analyzePrice, roundPrice: roundPrice, priceRecipe: priceRecipe, scenarioTable: scenarioTable,
     sensitivity: sensitivity, costDrivers: costDrivers, assess: assess, saleFigures: saleFigures, aggregateSales: aggregateSales
@@ -788,6 +861,45 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
     t('Logged sale with packaging ₽20: cost 333.49', E.saleFigures({ weightG: 1081, costPerGram: 0.29, price: 786, packagingCost: 20 }).cost, 333.49);
     var ag = E.aggregateSales([{ date: '2026-08-17', weightG: 100, costPerGram: 1, price: 200 }, { date: '2026-08-20', weightG: 100, costPerGram: 1, price: 100 }], function (s) { return s.date.slice(0, 7); });
     t('Monthly total: gross profit 100 of 300 → 33.3 % margin', ag[0].margin, 1 / 3);
+
+    // 18. Purchase history: one ingredient, every price kept, latest one costs the recipe
+    var milk = { id: 'milk', kind: 'ingredient', name: 'Milk', history: [
+      { id: 'a', date: '2026-03-01', purchaseQty: 1000, purchaseUnit: 'g', purchasePrice: 80 },
+      { id: 'c', date: '2026-09-01', purchaseQty: 1000, purchaseUnit: 'g', purchasePrice: 100 },
+      { id: 'b', date: '2026-06-01', purchaseQty: 930, purchaseUnit: 'g', purchasePrice: 93 }] };
+    t('Latest purchase by date sets the price: ₽0.10/g', E.ingredientCost(milk).costPerBase, 0.1);
+    t('Purchases are ordered by date, not by entry order', E.purchases(milk).map(function (x) { return x.id; }).join(''), 'abc');
+    t('Cost on a past date uses the purchase of that time: ₽0.08/g', E.ingredientCost(milk, { asOf: '2026-04-15' }).costPerBase, 0.08);
+    t('Recipe costed as of 2026-07-01 uses the June price', E.calcRecipe({ id: 'm', lines: [L('milk', 500)], finishedWeight: 500 }, { ingredients: { milk: milk }, asOf: '2026-07-01' }).ingredientCost, 50);
+    t('Undated purchases count as older than dated ones', E.purchaseOf({ history: [{ date: '2026-01-01', purchasePrice: 1 }, { date: null, purchasePrice: 2 }] }).purchasePrice, 1);
+    var trY = E.priceTrend(milk, 365, '2026-12-14');
+    t('1-year trend: from ₽0.08 to ₽0.10 = +25 %', trY.change, 0.25);
+    t('6-month range is covered by the history', E.priceTrend(milk, 183, '2026-12-14').covers, true);
+    t('1-year range: history starts in March, so not covered', trY.covers, false);
+    var tr5 = E.priceTrend(milk, 1826, '2026-12-14');
+    t('5-year range: not enough history (starts 2026-03-01)', tr5.covers, false);
+    var trW = E.priceTrend(milk, 7, '2026-12-14');
+    t('1-week range with no purchase: price carried in, not enough points', trW.enough, false);
+    t('One dated purchase only: not enough data for a trend', E.priceTrend({ history: [{ date: '2026-12-01', purchaseQty: 1, purchaseUnit: 'g', purchasePrice: 1 }] }, null, '2026-12-14').enough, false);
+    var data = { ingredients: {
+        m1: { id: 'm1', kind: 'ingredient', name: 'Milk (1000 g · ₽80)', group: 'Milk', purchaseQty: 1000, purchaseUnit: 'g', purchasePrice: 80, notes: 'From the sheet: "Milk" (tabs: Syrniki).', history: [{ date: null, purchaseQty: 1000, purchaseUnit: 'g', purchasePrice: 80, source: 'Original Google Sheet' }] },
+        m2: { id: 'm2', kind: 'ingredient', name: 'Milk (930 g · ₽93)', group: 'Milk', purchaseQty: 930, purchaseUnit: 'g', purchasePrice: 93, wastagePct: 5, history: [{ date: null, purchaseQty: 930, purchaseUnit: 'g', purchasePrice: 93 }] },
+        f: { id: 'f', kind: 'ingredient', name: 'Flour (1000 g · ₽100)', group: 'Flour', purchaseQty: 1000, purchaseUnit: 'g', purchasePrice: 100, history: [] } },
+      recipes: { r: { id: 'r', lines: [{ id: 'x', kind: 'ingredient', refId: 'm2', qty: 100, unit: 'g' }, { id: 'y', kind: 'ingredient', refId: 'f', qty: 10, unit: 'g' }] } } };
+    E.consolidateIngredients(data, '2026-12-14T00:00:00Z');
+    t('Same product becomes one ingredient with 2 purchases', data.ingredients.m1.history.length, 2);
+    t('Combined ingredient takes the product name', data.ingredients.m1.name, 'Milk');
+    t('Recipe now points at the combined ingredient', data.recipes.r.lines[0].refId, 'm1');
+    t('Other record kept in the bin, not lost', data.ingredients.m2.deleted && data.ingredients.m2.mergedInto, 'm1');
+    t('Wastage carried over', data.ingredients.m1.wastagePct, 5);
+    t('Single purchase keeps its price, name tidied', data.ingredients.f.name + ' ' + data.ingredients.f.history.length + ' ' + data.ingredients.f.purchasePrice, 'Flour 1 100');
+    t('Sheet tab kept as the purchase note', data.ingredients.m1.history[0].note.indexOf('Syrniki') >= 0, true);
+    // 19. Sold as one whole item
+    var loaf = { id: 'loaf', lines: [L('flour', 1000)], finishedWeight: 913, portionWeight: 500, soldWhole: true };
+    var cl = E.calcRecipe(loaf, { ingredients: ings });
+    t('Whole item: cost of one item = the batch cost', cl.portionCost, cl.totalBatchCost);
+    t('Whole item: one item per batch', cl.portions, 1);
+    t('Whole item: item weight = finished weight', cl.portionWeightG, 913);
     return out;
   };
 });
@@ -855,6 +967,8 @@ async function initStore() {
   try { if (navigator.storage && navigator.storage.persist) S.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist()); } catch (e) { S.persisted = null; }
   if (!Object.keys(S.ing).length && !Object.keys(S.rec).length && !Object.keys(S.sales).length && !S.settings.seededAt) await loadSeed(false);
   else if (!S.settings.englishNames) await migrateEnglish();
+  if (!S.settings.purchasesV2) await migratePurchases();
+  if (!S.settings.wholeV1) await migrateWhole();
   storeBadge(); render();
 }
 // Built-in starting data: the 16 recipes from the original sheet, corrected. Only ever adds records that are missing.
@@ -868,12 +982,29 @@ async function migrateEnglish() {
   if (/[\u0400-\u04FF]/.test(S.settings.importSource || '')) S.settings.importSource = 'Original Google Sheet';
   S.settings.englishNames = true; try { await persist(); } catch (e) {}
 }
+// One-time update: the same product bought at several prices becomes one ingredient with all its purchases.
+async function migratePurchases() {
+  const hasGroups = Object.values(S.ing).some(i => !i.deleted && i.group);
+  if (hasGroups) {
+    try { await idbReq('readwrite', st => st.put(backupObj(), 'before-purchase-history')); } catch (e) { try { localStorage.setItem('ladno-before-purchase-history', JSON.stringify(backupObj())); } catch (e2) {} }
+    E.consolidateIngredients({ ingredients: S.ing, recipes: S.rec });
+  }
+  Object.values(S.ing).forEach(i => { if (i.deleted) return; if (!(i.history || []).length && isNum(num(i.purchasePrice))) i.history = [{ id: uid('pu'), date: i.purchaseDate || null, purchaseQty: i.purchaseQty, purchaseUnit: i.purchaseUnit, purchasePrice: i.purchasePrice, supplier: i.supplier || '', note: '' }];
+    (i.history || []).forEach(h => { if (!h.id) h.id = uid('pu'); }); E.syncCurrent(i); });
+  S.settings.purchasesV2 = true; try { await persist(); } catch (e) {}
+}
+// One-time update: Banana Bread is sold as one whole loaf (913 g), so one item costs the whole batch.
+async function migrateWhole() {
+  const r = S.rec['banana-bread'];
+  if (r && !r.deleted && !r.soldWhole && r.yieldAssumed) { r.soldWhole = true; r.finishedWeight = 913; r.portionWeight = 913; r.portions = null; r.modified = new Date().toISOString(); }
+  S.settings.wholeV1 = true; try { await persist(); } catch (e) {}
+}
 async function loadSeed(manual) {
   let o; try { const r = await fetch('seed.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); o = await r.json(); } catch (e) { if (manual) toast('Could not load the original recipes: ' + (e && e.message || e), 1); return 0; }
   let n = 0;
   [['ing', o.ingredients], ['rec', o.recipes], ['sales', o.sales || []]].forEach(([k, arr]) => arr.forEach(x => { if (x && x.id && !S[k][x.id]) { S[k][x.id] = x; n++; } }));
   const first = !S.settings.seededAt;
-  S.settings = Object.assign({}, first && o.settings ? o.settings : {}, S.settings, { seededAt: new Date().toISOString(), englishNames: true });
+  S.settings = Object.assign({}, first && o.settings ? o.settings : {}, S.settings, { seededAt: new Date().toISOString(), englishNames: true, purchasesV2: true, wholeV1: true });
   if (first && o.settings) ['positioning', 'importSource', 'importedAt'].forEach(k => { if (o.settings[k] !== undefined) S.settings[k] = o.settings[k]; });
   try { await persist(); } catch (e) {}
   if (manual) { schedule(); toast(n ? 'Added ' + n + ' missing records from the original recipes' : 'All the original recipes are already here'); }
@@ -1079,7 +1210,7 @@ function recipeCards() {
   const list = recFilter(RF.q, RF.cat);
   if (!list.length) return '<div class="card empty">No recipes found.</div>';
   return list.map(r => { const a = analyze(r); const s = lastSale(r.id); const price = a.pr.ok ? (a.pr.current ? a.pr.current.price : a.pr.finalPortion) : null; const m = effMargin(a);
-    return '<a class="rcard" href="#r-' + esc(r.id) + '"><div><div class="nm">' + esc(r.name) + '</div><div class="meta">' + esc(r.category || 'Uncategorised') + (a.c.portionWeightG ? ' · ' + g(a.c.portionWeightG) + ' pack' : '') + (s ? ' · last sold ' + fdate(s.date) : '') + '</div></div>' +
+    return '<a class="rcard" href="#r-' + esc(r.id) + '"><div><div class="nm">' + esc(r.name) + '</div><div class="meta">' + esc(r.category || 'Uncategorised') + (r.soldWhole ? ' · whole item' + (a.c.portionWeightG ? ' ' + g(a.c.portionWeightG) : '') : a.c.portionWeightG ? ' · ' + g(a.c.portionWeightG) + ' pack' : '') + (s ? ' · last sold ' + fdate(s.date) : '') + '</div></div>' +
       '<div class="row" style="gap:6px;flex-wrap:nowrap"><div class="pr"><b>' + (isNum(price) ? rub(price, 0) : '—') + '</b>' + (a.c.ok ? (isNum(m) ? '<span class="tag ' + (m < a.pr.targetMargin - S.settings.tolerance ? 'mid' : 'ok') + '">' + pct(m, 0) + ' margin</span>' : '') : '<span class="tag bad">needs data</span>') + '</div><span class="chev" aria-hidden="true">›</span></div></a>'; }).join('');
 }
 
@@ -1090,13 +1221,14 @@ VIEWS.rview = {
     if (!r || r.deleted) return '<div class="narrow"><a class="back" href="#recipes">‹ Recipes</a><div class="card empty"><h2>Recipe not found</h2></div></div>';
     const a = analyze(r), c = a.c, pr = a.pr, s = lastSale(r.id), fs = s ? E.saleFigures(s) : null;
     const tile = (l, v, hero) => '<div class="tile' + (hero ? ' hero' : '') + '"><span>' + l + '</span><b>' + v + '</b></div>';
-    const ings = c.lines.map(l => { const i = l.kind === 'recipe' ? S.rec[l.refId] : S.ing[l.refId]; const nm = l.kind === 'recipe' ? (i ? i.name : l.name) : (i ? (i.group || i.name) : l.name);
+    const ings = c.lines.map(l => { const i = l.kind === 'recipe' ? S.rec[l.refId] : S.ing[l.refId]; const nm = i ? i.name : l.name;
       return '<div class="it"><span>' + esc(nm) + '</span><span class="q">' + qtyf(l.qty, l.unit) + '</span><span class="c">' + (l.ok ? rub(l.cost) : '<span class="tag bad">missing price</span>') + '</span></div>'; }).join('');
     const packs = c.packLines.map(p => '<div class="it"><span>' + esc(p.name) + '</span><span class="q">' + numOut(p.units) + ' per pack</span><span class="c">' + (p.ok ? rub(p.perItem) : '<span class="tag bad">missing</span>') + '</span></div>').join('');
     return '<div class="narrow"><a class="back" href="#recipes">‹ Recipes</a>' +
-      '<div class="top" style="margin-bottom:16px"><div><h1>' + esc(r.name) + '</h1><p>' + esc(r.category || 'Uncategorised') + (c.portionWeightG ? ' · sold in ' + g(c.portionWeightG) + ' packs' : '') + '</p></div><div class="row"><a class="btn sm" href="#pricing" data-act="price-it" data-id="' + esc(r.id) + '">Price it</a><a class="btn sm pri" href="#recipe-' + esc(r.id) + '">Edit</a></div></div>' +
+      '<div class="top" style="margin-bottom:16px"><div><h1>' + esc(r.name) + '</h1><p>' + esc(r.category || 'Uncategorised') + (r.soldWhole ? ' · sold as one whole item' + (c.portionWeightG ? ' (' + g(c.portionWeightG) + ')' : '') : c.portionWeightG ? ' · sold in ' + g(c.portionWeightG) + ' packs' : '') + '</p></div><div class="row"><a class="btn sm" href="#pricing" data-act="price-it" data-id="' + esc(r.id) + '">Price it</a><a class="btn sm pri" href="#recipe-' + esc(r.id) + '">Edit</a></div></div>' +
       (c.ok ? '' : msgs(c.errors, 'err')) +
-      '<div class="sec">Costs</div><div class="tiles">' + tile('Batch cost', rub(c.totalBatchCost)) + tile('Cost per gram', rubg(c.costPerGram)) + tile('Cost per pack', rub(c.portionCost)) + tile('Suggested price', pr.ok && isNum(pr.finalPortion) ? rub(pr.finalPortion, 0) : '—', true) + '</div>' +
+      '<div class="sec">Costs</div><div class="tiles">' + tile('Batch cost', rub(c.totalBatchCost)) + tile('Cost per gram', rubg(c.costPerGram)) + tile(r.soldWhole ? 'Cost per item' : 'Cost per pack', rub(c.portionCost)) + tile('Suggested price', pr.ok && isNum(pr.finalPortion) ? rub(pr.finalPortion, 0) : '—', true) + '</div>' +
+      '<p class="small muted" style="margin:-4px 0 18px">' + (r.soldWhole ? '<b>Batch cost</b> is what it costs to make the recipe once. It is sold as one whole item, so one item costs the whole batch.' : '<b>Batch cost</b> is what it costs to make the recipe once. <b>Cost per pack</b> is cost per gram × the pack weight (' + (c.portionWeightG ? g(c.portionWeightG) : 'not set') + '), plus its packaging.') + '</p>' +
       '<div class="sec">Most recent sale</div>' + (s ? '<div class="tiles">' + tile('Selling weight', g(num(s.weightG))) + tile('Date sold', fdate(s.date)) + tile('Sold for', rub(num(s.price))) + tile('Gross margin', fs && fs.ok ? pct(fs.margin) : '—') + tile('Markup', fs && fs.ok ? pct(fs.markup) : '—') + tile('Gross profit', fs && fs.ok ? rub(fs.grossProfit) : '—') + '</div>' : '<div class="card small muted" style="margin-bottom:16px;padding:16px 18px">No sales recorded yet. Add one on the Sales tab.</div>') +
       '<div class="card" style="padding:16px 20px"><div class="sec">Ingredients</div><div class="ilist">' + (ings || '<div class="it"><span class="muted">No ingredients yet</span></div>') +
         '<div class="it tot"><span>Ingredients total</span><span class="q">' + (c.rawWeightG ? g(c.rawWeightG) : '') + '</span><span class="c">' + rub(c.ingredientCost) + '</span></div></div>' +
@@ -1153,6 +1285,7 @@ function makeEditor(d, srcId) {
         out('Raw ingredient weight', '<span id="o-raw"></span>', 'lines with unknown weight are left out') +
         fld('Finished batch weight, g *', 'data-f="finishedWeight" inputmode="decimal" value="' + esc(numOut(d.finishedWeight)) + '"', 'weigh it after cooking or baking') +
         out('Cooking loss', '<span id="o-loss"></span>') +
+        '<label class="f"><span>Sold as</span><select data-f="soldWhole">' + opt('', 'Packs of a set weight', !d.soldWhole) + opt('1', 'One whole item (the whole batch)', !!d.soldWhole) + '</select><small>' + (d.soldWhole ? 'cost of one item = cost of the whole batch' : 'e.g. 500 g containers') + '</small></label>' +
         fld('Item weight (as sold), g', 'data-f="portionWeight" inputmode="decimal" value="' + esc(numOut(d.portionWeight)) + '"', 'weight of one pack you sell') +
         fld('Number of items', 'data-f="portions" inputmode="decimal" value="' + esc(numOut(d.portions)) + '"', 'leave blank to work it out from the weights') +
         out('Items per batch', '<span id="o-por"></span>') + '</div>' +
@@ -1168,7 +1301,7 @@ function makeEditor(d, srcId) {
     const root = $('#main');
     root.oninput = root.onchange = e => {
       const t = e.target;
-      if (t.dataset.f) { const k = t.dataset.f; const isN = ['finishedWeight', 'portionWeight', 'portions'].includes(k); d[k] = isN ? num(t.value) : t.value; if (k === 'finishedWeight') d.yieldAssumed = false; if (k === 'name') $('#edTitle').textContent = t.value || 'New recipe'; t.classList.toggle('bad', isN && t.value !== '' && !(num(t.value) > 0)); }
+      if (t.dataset.f) { const k = t.dataset.f; const isN = ['finishedWeight', 'portionWeight', 'portions'].includes(k); d[k] = isN ? num(t.value) : k === 'soldWhole' ? t.value === '1' : t.value; if (k === 'finishedWeight') d.yieldAssumed = false; if (k === 'name') $('#edTitle').textContent = t.value || 'New recipe'; t.classList.toggle('bad', isN && t.value !== '' && !(num(t.value) > 0)); }
       else if (t.dataset.l) { const i = +t.closest('tr').dataset.line, l = d.lines[i];
         if (t.dataset.l === 'ref') { const [kind, id] = t.value.split(':'); l.kind = kind === 'r' ? 'recipe' : 'ingredient'; l.refId = id || null; if (l.kind === 'recipe') l.unit = 'g'; else if (S.ing[id]) { const b = E.baseUnitOf(S.ing[id].purchaseUnit); if (E.UNITS[l.unit].dim !== E.UNITS[b].dim) l.unit = b; } $('[data-l=unit]', t.closest('tr')).value = l.unit; }
         else if (t.dataset.l === 'qty') { l.qty = num(t.value); t.classList.toggle('bad', t.value !== '' && !(num(t.value) >= 0)); }
@@ -1253,80 +1386,130 @@ VIEWS.ingredients = {
 };
 function ingTable() {
   const q = IF.q.trim().toLowerCase(), all = liveIng();
-  const list = all.filter(i => (!q || (i.name + ' ' + (i.supplier || '') + ' ' + (i.notes || '')).toLowerCase().includes(q)) && (!IF.cat || i.category === IF.cat)).sort((a, b) => (a.group || a.name).localeCompare(b.group || b.name) || byName(a, b));
+  const list = all.filter(i => (!q || (i.name + ' ' + (i.supplier || '') + ' ' + (i.notes || '')).toLowerCase().includes(q)) && (!IF.cat || i.category === IF.cat)).sort(byName);
   $('#icount') && ($('#icount').textContent = list.length + ' of ' + all.length);
   if (!list.length) return '<div class="empty">Nothing found.</div>';
-  const groups = {}; all.forEach(i => { if (i.group) groups[i.group] = (groups[i.group] || 0) + 1; });
-  let lastG = null;
-  return '<div class="scroll"><table class="stack"><thead><tr><th>Ingredient</th><th>Category</th><th class="n">Bought</th><th class="n">Price paid</th><th class="n">Unit cost</th><th class="n">Price change</th><th class="n">Recipes</th></tr></thead><tbody>' +
-    list.map(i => { const c = E.ingredientCost(i); const ch = E.priceChange(i); const u = usage(i.id).length; let pre = '';
-      if (i.group && i.group !== lastG && groups[i.group] > 1) pre = '<tr><td colspan="7" style="background:var(--calc)"><b>' + esc(i.group) + '</b>: ' + groups[i.group] + ' purchase prices from the sheet <button class="btn sm" data-act="merge" data-g="' + esc(i.group) + '">Merge</button></td></tr>';
-      lastG = i.group || null;
-      return pre + '<tr class="click" data-act="ing-edit" data-id="' + esc(i.id) + '"><td><b>' + esc(i.name) + '</b>' + (i.supplier ? '<br><span class="small muted">' + esc(i.supplier) + '</span>' : '') + '</td><td>' + esc(i.category || '—') + '</td><td class="n">' + qtyf(num(i.purchaseQty), i.purchaseUnit) + '</td><td class="n">' + rub(num(i.purchasePrice)) + '</td><td class="n">' + (c.ok ? rubg(c.effectiveCostPerBase) + '<span class="small muted">/' + per(c.baseUnit) + '</span>' : '<span class="tag bad">' + esc(c.errors[0].msg) + '</span>') + '</td><td class="n">' + (ch ? '<span class="tag ' + (ch.change > 0 ? 'bad' : 'ok') + '">' + (ch.change > 0 ? '+' : '') + pct(ch.change) + '</span>' : '<span class="muted small">—</span>') + '</td><td class="n">' + u + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  return '<div class="scroll"><table class="stack"><thead><tr><th>Ingredient</th><th>Category</th><th class="n">Last bought</th><th class="n">Price paid</th><th class="n">Unit cost</th><th class="n">Price change</th><th class="n">Purchases</th></tr></thead><tbody>' +
+    list.map(i => { const c = E.ingredientCost(i); const ch = E.priceChange(i); const np = (i.history || []).length; const pre = '';
+      return pre + '<tr class="click" data-act="ing-edit" data-id="' + esc(i.id) + '"><td><b>' + esc(i.name) + '</b>' + (i.supplier ? '<br><span class="small muted">' + esc(i.supplier) + '</span>' : '') + '</td><td>' + esc(i.category || '—') + '</td><td class="n">' + (i.purchaseDate ? fdate(i.purchaseDate) : '<span class="tag mid">no date</span>') + '<br><span class="small muted">' + qtyf(num(i.purchaseQty), i.purchaseUnit) + '</span></td><td class="n">' + rub(num(i.purchasePrice)) + '</td><td class="n">' + (c.ok ? rubg(c.effectiveCostPerBase) + '<span class="small muted">/' + per(c.baseUnit) + '</span>' : '<span class="tag bad">' + esc(c.errors[0].msg) + '</span>') + '</td><td class="n">' + (ch ? '<span class="tag ' + (ch.change > 0 ? 'bad' : 'ok') + '">' + (ch.change > 0 ? '+' : '') + pct(ch.change) + '</span>' : '<span class="muted small">—</span>') + '</td><td class="n">' + np + '</td></tr>'; }).join('') + '</tbody></table></div>';
 }
-function histTable(hist) {
-  return hist.length ? '<details style="margin-top:10px"><summary>Price history (' + hist.length + ')</summary><table><thead><tr><th>Date</th><th class="n">Bought</th><th class="n">Paid</th><th class="n">Per unit</th><th>Source</th></tr></thead><tbody>' + hist.map(h => { const c = E.ingredientCost(h); return '<tr><td>' + fdate(h.date) + '</td><td class="n">' + qtyf(num(h.purchaseQty), h.purchaseUnit) + '</td><td class="n">' + rub(num(h.purchasePrice)) + '</td><td class="n">' + (c.ok ? rubg(c.costPerBase) : '—') + '</td><td class="small">' + esc(h.source || '') + '</td></tr>'; }).join('') + '</tbody></table></details>' : '';
+/* ---------- purchases & price history (shared by ingredients and packaging) ---------- */
+const RANGES = [['7', '1W', '1 week'], ['30', '1M', '1 month'], ['91', '3M', '3 months'], ['183', '6M', '6 months'], ['365', '1Y', '1 year'], ['1826', '5Y', '5 years'], ['all', 'All', 'all time']];
+let chartRange = '365';
+const perLabel = (unit, pack) => pack ? 'per unit' : unit === 'pcs' ? 'per piece' : unit === 'ml' ? 'per litre' : 'per kg';
+const perMul = (unit, pack) => pack || unit === 'pcs' ? 1 : 1000;
+function purchaseRows(i, pack) {
+  const h = E.purchases(i).slice().reverse(); const cur = E.purchaseOf(i);
+  if (!h.length) return '<p class="muted small">No purchases yet.</p>';
+  return '<div class="scroll"><table class="stack"><thead><tr><th>Date bought</th><th class="n">' + (pack ? 'Units' : 'Bought') + '</th><th class="n">Paid</th><th class="n">' + (pack ? 'Per unit' : 'Per gram') + '</th><th>Supplier · note</th><th></th></tr></thead><tbody>' +
+    h.map(p => { const c = E.ingredientCost({ kind: i.kind, purchaseQty: p.purchaseQty, purchaseUnit: p.purchaseUnit, purchasePrice: p.purchasePrice });
+      return '<tr' + (p === cur ? ' style="font-weight:600"' : '') + '><td>' + (p.date ? fdate(p.date) : '<span class="tag mid">no date</span>') + (p === cur ? '<br><span class="tag ok">current price</span>' : '') + '</td><td class="n">' + (pack ? numOut(num(p.purchaseQty)) : qtyf(num(p.purchaseQty), p.purchaseUnit)) + '</td><td class="n">' + rub(num(p.purchasePrice)) + '</td><td class="n">' + (c.ok ? rub(c.costPerBase, 4) : '<span class="tag bad">' + esc(c.errors[0].msg) + '</span>') + '</td><td class="small">' + esc([p.supplier, p.note].filter(Boolean).join(' · ') || '—') + '</td><td class="n" style="white-space:nowrap"><button type="button" class="btn sm" data-pa="edit" data-pid="' + esc(p.id) + '">Edit</button> <button type="button" class="btn sm" data-pa="del" data-pid="' + esc(p.id) + '">Remove</button></td></tr>'; }).join('') + '</tbody></table></div>';
 }
-function saveItem(i, o, isNew, afterSave, what) {
-  const changed = isNew || num(i.purchaseQty) !== o.purchaseQty || num(i.purchasePrice) !== o.purchasePrice || i.purchaseUnit !== o.purchaseUnit;
-  const n = Object.assign(i, o, { name: o.name.trim(), modified: new Date().toISOString() }); if (isNew) n.created = n.modified;
-  if (changed) n.history = (n.history || []).concat([{ date: o.purchaseDate || today(), purchaseQty: o.purchaseQty, purchaseUnit: o.purchaseUnit, purchasePrice: o.purchasePrice, source: 'Entered in the app' }]);
-  return put('ing', n).then(() => { closeDlg(); toast(isNew ? what + ' added' : changed ? 'Price updated; recipes recalculated' : 'Saved'); afterSave && afterSave(n); });
+function purchaseForm(p, pack) {
+  p = p || { date: today(), purchaseUnit: pack ? 'pcs' : 'g' };
+  return '<div class="card" style="background:var(--calc);box-shadow:none;margin-top:12px" id="puF" data-pid="' + esc(p.id || '') + '"><h3 style="margin-top:0">' + (p.id ? 'Edit purchase' : 'New purchase') + '</h3><div class="fields">' +
+    fld('Date bought *', 'data-pf="date" type="date" value="' + esc(p.date || '') + '"') +
+    (pack ? fld('Units bought *', 'data-pf="purchaseQty" inputmode="decimal" value="' + esc(numOut(num(p.purchaseQty))) + '"') :
+      fld('Amount bought *', 'data-pf="purchaseQty" inputmode="decimal" value="' + esc(numOut(num(p.purchaseQty))) + '"') + '<label class="f"><span>Unit</span><select data-pf="purchaseUnit">' + Object.keys(E.UNITS).map(u => opt(u, E.UNITS[u].label, p.purchaseUnit === u)).join('') + '</select></label>') +
+    fld((pack ? 'Total paid' : 'Price paid') + ', ₽ *', 'data-pf="purchasePrice" inputmode="decimal" value="' + esc(numOut(num(p.purchasePrice))) + '"') +
+    fld('Supplier', 'data-pf="supplier" value="' + esc(p.supplier || '') + '"') + fld('Note', 'data-pf="note" value="' + esc(p.note || '') + '"', 'e.g. promotion, new brand, bigger pack') +
+    '</div><div class="row" style="margin-top:12px;justify-content:flex-end"><button type="button" class="btn sm" data-pa="cancel">Cancel</button><button type="button" class="btn sm pri" data-pa="keep">' + (p.id ? 'Update purchase' : 'Add purchase') + '</button></div></div>';
+}
+function readPurchase(pack) {
+  const o = {}; $$('#puF [data-pf]').forEach(x => o[x.dataset.pf] = x.value);
+  o.purchaseQty = num(o.purchaseQty); o.purchasePrice = num(o.purchasePrice); if (pack) o.purchaseUnit = 'pcs';
+  o.date = o.date || null; o.supplier = (o.supplier || '').trim(); o.note = (o.note || '').trim(); return o;
+}
+function priceChart(i, pack) {
+  const days = chartRange === 'all' ? null : +chartRange, rl = RANGES.find(r => r[0] === chartRange);
+  const tr = E.priceTrend(i, days, today()); const cur = E.purchaseOf(i); const cc = E.ingredientCost(i);
+  const unit = cc.ok ? cc.baseUnit : 'g', mul = perMul(unit, pack), lab = perLabel(unit, pack);
+  const pts = tr.points.filter(p => p.unit === unit);
+  let h = '<div class="rseg" role="radiogroup" aria-label="Period" id="chR">' + RANGES.map(r => '<button type="button" class="pill" role="radio" data-pill="' + r[0] + '" aria-checked="' + (r[0] === chartRange) + '">' + r[1] + '</button>').join('') + '</div>';
+  if (!tr.dated) return h + '<div class="msg warn">Not enough data: none of the ' + (tr.undated || 'recorded') + ' purchase' + (tr.undated === 1 ? '' : 's') + ' has a date yet. Add the date bought to each purchase to see how the price changes over time.</div>';
+  const notes = [];
+  if (!tr.enough) notes.push('Not enough data for ' + rl[2] + ': at least two dated purchases are needed to show a change.');
+  else if (!tr.covers) notes.push('Not enough data for the full ' + rl[2] + ': prices are recorded only since ' + fdate(tr.first) + '.');
+  if (tr.undated) notes.push(tr.undated + ' purchase' + (tr.undated === 1 ? ' has' : 's have') + ' no date and ' + (tr.undated === 1 ? 'is' : 'are') + ' not on the chart.');
+  if (pts.length) {
+    const W = 360, H = 200, L = 50, R = 10, T = 12, B = 28, t0 = Date.parse(tr.start), t1 = Math.max(Date.parse(tr.end), t0 + 864e5);
+    const vs = pts.map(p => p.cost * mul); let lo = Math.min(...vs), hi = Math.max(...vs); if (hi - lo < hi * 0.1) { const m = (hi + lo) / 2 || 1; lo = m * 0.9; hi = m * 1.1; }
+    const X = d => L + (Date.parse(d) - t0) / (t1 - t0) * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+    let path = ''; pts.forEach((p, k) => { const x = X(p.date), y = Y(p.cost * mul); path += (k ? ' H' + x.toFixed(1) + ' V' + y.toFixed(1) : 'M' + x.toFixed(1) + ' ' + y.toFixed(1)); });
+    path += ' H' + X(tr.end).toFixed(1);
+    const ticks = [lo, (lo + hi) / 2, hi].map(v => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="rgba(41,45,39,.10)"/><text x="' + (L - 8) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="11" fill="#646a5f">' + esc(rub(v, v < 10 ? 2 : 0)) + '</text>').join('');
+    const xl = [tr.start, tr.end].map((d, k) => '<text x="' + X(d) + '" y="' + (H - 10) + '" text-anchor="' + (k ? 'end' : 'start') + '" font-size="11" fill="#646a5f">' + esc(fdate(d)) + '</text>').join('');
+    const dots = pts.filter(p => !p.carried).map(p => '<circle cx="' + X(p.date) + '" cy="' + Y(p.cost * mul) + '" r="4" fill="#455541" stroke="#fff" stroke-width="1.5"><title>' + esc(fdate(p.date) + ': ' + rub(p.cost * mul) + ' ' + lab + (p.p && p.p.supplier ? ' · ' + p.p.supplier : '')) + '</title></circle>').join('');
+    h += '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Price ' + lab + ' over ' + rl[2] + '" style="display:block;max-width:100%">' + ticks + xl + '<path d="' + path + '" fill="none" stroke="#455541" stroke-width="2" stroke-linejoin="round"/>' + dots + '</svg>';
+  }
+  if (tr.enough && isNum(tr.change)) h += '<div class="tiles" style="margin-top:10px">' + ['Change', 'Lowest', 'Highest', 'Now'].map((l, k) => '<div class="tile"><span>' + l + (k ? ' ' + lab : '') + '</span><b>' + [(tr.change > 0 ? '+' : '') + pct(tr.change), rub(tr.min * mul), rub(tr.max * mul), rub(tr.to * mul)][k] + '</b></div>').join('') + '</div>';
+  return h + (notes.length ? '<div class="msg warn" style="margin-top:10px"><ul>' + notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></div>' : '');
+}
+function itemDialog(id, afterSave, pack) {
+  const isNew = !id;
+  const i = isNew ? { id: uid(pack ? 'p' : 'i'), kind: pack ? 'packaging' : 'ingredient', name: '', category: pack ? 'Packaging' : 'Dry goods', supplier: '', purchaseQty: null, purchaseUnit: pack ? 'pcs' : 'g', purchasePrice: null, purchaseDate: null, wastagePct: null, gramsPerUnit: null, densityGPerMl: null, notes: '', history: [], deleted: false } : clone(S.ing[id]);
+  if (!isNew && !pack && i.kind === 'packaging') pack = true;
+  i.history = (i.history || []).map(p => Object.assign({ id: uid('pu') }, p));
+  if (!isNew && !i.history.length && isNum(num(i.purchasePrice))) i.history.push({ id: uid('pu'), date: i.purchaseDate || null, purchaseQty: i.purchaseQty, purchaseUnit: i.purchaseUnit, purchasePrice: i.purchasePrice, supplier: i.supplier || '', note: '' });
+  const used = isNew ? [] : usage(i.id); const what = pack ? 'Packaging item' : 'Ingredient';
+  let editing = isNew ? {} : null, pending = null;
+  openDlg('<h2>' + (isNew ? 'New ' + what.toLowerCase() : esc(i.name)) + '</h2><form id="itF"><div class="fields">' +
+    fld('Name *', 'name="name" required value="' + esc(i.name) + '"', pack ? 'e.g. 500 ml container, jar lid, gift box' : '') +
+    (pack ? '' : '<label class="f"><span>Category</span><select name="category">' + ING_CATS.concat(i.category && !ING_CATS.includes(i.category) ? [i.category] : []).map(c => opt(c, c, i.category === c)).join('') + '</select></label>' +
+      fld('Wastage, %', 'name="wastagePct" inputmode="decimal" value="' + esc(numOut(num(i.wastagePct))) + '"', 'peel and trim; the cost is spread over the usable weight') +
+      fld('Weight of 1 piece, g', 'name="gramsPerUnit" inputmode="decimal" value="' + esc(numOut(num(i.gramsPerUnit))) + '"', 'for items bought by the piece: eggs, bananas') +
+      fld('Density, g/ml', 'name="densityGPerMl" inputmode="decimal" value="' + esc(numOut(num(i.densityGPerMl))) + '"', 'only to convert ml ↔ g')) +
+    '</div><div class="fields" style="margin-top:12px" id="itCur"></div>' +
+    '<div class="sec" style="margin-top:22px">Purchases</div><p class="small muted" style="margin-top:0">Every purchase is kept with its date and price. The most recent one is used for recipe costs; past sales keep the cost of their own day.</p><div id="puList"></div><div id="puEdit"></div>' +
+    '<div class="row" style="margin-top:10px" id="puAddRow"><button type="button" class="btn sm" data-pa="add">+ Add purchase</button></div>' +
+    '<label class="f" style="margin-top:16px"><span>Notes</span><textarea name="notes">' + esc(i.notes || '') + '</textarea></label>' +
+    (used.length ? '<p class="small muted">Used in: ' + used.map(r => esc(r.name)).join(', ') + '. A new purchase changes their cost straight away.</p>' : '') +
+    '<div class="sec" style="margin-top:22px">Price over time</div><div id="itChart"></div>' +
+    '<div class="row dlgact" style="margin-top:18px">' + (!isNew ? '<button type="button" class="btn warn" id="itDel">Delete</button>' : '') + '<span class="spacer"></span><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Save</button></div></form>', () => {
+      const f = $('#itF');
+      const read = () => { const o = Object.fromEntries(new FormData(f)); ['wastagePct', 'gramsPerUnit', 'densityGPerMl'].forEach(k => o[k] = k in o ? num(o[k]) : i[k]); if (pack) { o.category = 'Packaging'; o.kind = 'packaging'; } return o; };
+      const work = () => { const w = Object.assign({}, i, read()); w.history = i.history; return E.syncCurrent(w); };
+      const draw = (onlyTop) => {
+        const w = work(), c = E.ingredientCost(w), bu = per(E.baseUnitOf(w.purchaseUnit));
+        $('#itCur').innerHTML = out('Current price', c.ok ? (pack ? rub(c.costPerBase, 4) + ' per unit' : rubg(c.costPerBase) + ' per ' + bu) : '—', w.purchaseDate ? 'from the purchase on ' + fdate(w.purchaseDate) : (i.history.length ? 'from the last purchase entered' : '')) + (pack ? '' : out('After wastage', c.ok ? rubg(c.effectiveCostPerBase) + ' per ' + bu : '—')) + (c.ok || !i.history.length ? '' : '<div style="grid-column:1/-1">' + msgs(c.errors, 'err') + '</div>');
+        if (onlyTop) return;
+        $('#puList').innerHTML = purchaseRows(w, pack);
+        $('#puEdit').innerHTML = editing ? purchaseForm(editing.id ? editing : null, pack) : '';
+        $('#puAddRow').style.display = editing ? 'none' : '';
+        $('#itChart').innerHTML = priceChart(w, pack);
+      };
+      const keepPurchase = () => { const o = readPurchase(pack); const c = E.ingredientCost({ kind: i.kind, purchaseQty: o.purchaseQty, purchaseUnit: o.purchaseUnit, purchasePrice: o.purchasePrice });
+        if (!c.ok) { toast(c.errors[0].msg, 1); return false; } if (!o.date) { toast('Enter the date bought', 1); return false; }
+        const pid = $('#puF').dataset.pid;
+        if (pid) Object.assign(i.history.find(p => p.id === pid), o); else i.history.push(Object.assign({ id: uid('pu') }, o));
+        editing = null; return true; };
+      f.addEventListener('click', e => { const b = e.target.closest('[data-pa]'); if (!b) return; const a = b.dataset.pa, pid = b.dataset.pid;
+        if (a === 'add') editing = {};
+        if (a === 'cancel') editing = null;
+        if (a === 'keep' && !keepPurchase()) return;
+        if (a === 'edit') editing = clone(i.history.find(p => p.id === pid));
+        if (a === 'del') { if (pending !== pid) { pending = pid; b.textContent = 'Tap again'; b.classList.add('warn'); return; } i.history = i.history.filter(p => p.id !== pid); pending = null; }
+        draw(); });
+      $('#itChart').addEventListener('click', e => { const b = e.target.closest('[data-pill]'); if (!b) return; chartRange = b.dataset.pill; draw(); });
+      f.oninput = e => { if (!e.target.closest('#puF')) draw(true); };
+      draw();
+      f.onsubmit = e => { e.preventDefault(); const o = read();
+        if (!o.name.trim()) return toast('Enter a name', 1);
+        if (editing && $('#puF') && $$('#puF [data-pf="purchasePrice"]')[0].value.trim() !== '' && !keepPurchase()) return;
+        if (!i.history.length) return toast('Add at least one purchase with its price', 1);
+        if ([o.gramsPerUnit, o.densityGPerMl].some(v => v !== null && v !== undefined && !(v > 0))) return toast('Piece weight and density must be more than zero', 1);
+        const before = isNew ? null : E.ingredientCost(S.ing[i.id]);
+        const n = E.syncCurrent(Object.assign(i, o, { name: o.name.trim(), modified: new Date().toISOString() })); if (isNew) n.created = n.modified;
+        const after = E.ingredientCost(n), changed = !before || !before.ok || !after.ok || before.costPerBase !== after.costPerBase;
+        put('ing', n).then(() => { closeDlg(); toast(isNew ? what + ' added' : changed ? 'Saved; recipes use the new current price' : 'Saved'); afterSave && afterSave(n); }); };
+      const del = $('#itDel'); if (del) del.onclick = () => delItem(i, used, what.toLowerCase());
+    });
 }
 function delItem(i, used, what) {
   confirmDlg('Delete "' + i.name + '"?', used.length ? '<div class="msg err">Used in: ' + used.map(r => esc(r.name)).join(', ') + '. Their costing will be incomplete until you replace it.</div>' : 'The ' + what + ' moves to the bin; you can restore it in Settings.', 'Delete', () => put('ing', Object.assign(clone(S.ing[i.id]), { deleted: true, deletedAt: new Date().toISOString() })).then(() => toast('Moved to the bin')), true);
 }
-function ingDialog(id, afterSave) {
-  const isNew = !id; const i = isNew ? { id: uid('i'), kind: 'ingredient', name: '', category: 'Dry goods', supplier: '', purchaseQty: null, purchaseUnit: 'g', purchasePrice: null, purchaseDate: today(), wastagePct: null, gramsPerUnit: null, densityGPerMl: null, notes: '', history: [], deleted: false } : clone(S.ing[id]);
-  if (i.kind === 'packaging') return packDialog(id, afterSave);
-  const used = isNew ? [] : usage(i.id);
-  openDlg('<h2>' + (isNew ? 'New ingredient' : esc(i.name)) + '</h2>' + legend + '<form id="ingF"><div class="fields">' +
-    fld('Name *', 'name="name" required value="' + esc(i.name) + '"') +
-    '<label class="f"><span>Category</span><select name="category">' + ING_CATS.concat(i.category && !ING_CATS.includes(i.category) ? [i.category] : []).map(c => opt(c, c, i.category === c)).join('') + '</select></label>' +
-    fld('Supplier', 'name="supplier" value="' + esc(i.supplier) + '"') +
-    fld('Quantity bought *', 'name="purchaseQty" inputmode="decimal" value="' + esc(numOut(num(i.purchaseQty))) + '"') +
-    '<label class="f"><span>Unit bought</span><select name="purchaseUnit">' + Object.keys(E.UNITS).map(u => opt(u, E.UNITS[u].label, i.purchaseUnit === u)).join('') + '</select></label>' +
-    fld('Price paid, ₽ *', 'name="purchasePrice" inputmode="decimal" value="' + esc(numOut(num(i.purchasePrice))) + '"') +
-    fld('Purchase date', 'name="purchaseDate" type="date" value="' + esc(i.purchaseDate || '') + '"') +
-    fld('Wastage, %', 'name="wastagePct" inputmode="decimal" value="' + esc(numOut(num(i.wastagePct))) + '"', 'peel and trim; the cost is spread over the usable weight') +
-    fld('Weight of 1 piece, g', 'name="gramsPerUnit" inputmode="decimal" value="' + esc(numOut(num(i.gramsPerUnit))) + '"', 'for items bought by the piece: eggs, bananas') +
-    fld('Density, g/ml', 'name="densityGPerMl" inputmode="decimal" value="' + esc(numOut(num(i.densityGPerMl))) + '"', 'only to convert ml ↔ g') +
-    '</div><div class="fields" style="margin-top:12px" id="ingCalc"></div>' +
-    '<label class="f" style="margin-top:12px"><span>Notes</span><textarea name="notes">' + esc(i.notes) + '</textarea></label>' +
-    (used.length ? '<p class="small muted">Used in: ' + used.map(r => esc(r.name)).join(', ') + '. A new price changes their cost straight away.</p>' : '') +
-    histTable((i.history || []).slice().reverse()) +
-    '<div class="row" style="margin-top:18px">' + (!isNew ? '<button type="button" class="btn warn" id="ingDel">Delete</button>' : '') + '<span class="spacer"></span><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Save</button></div></form>', () => {
-      const f = $('#ingF');
-      const read = () => { const o = Object.fromEntries(new FormData(f)); ['purchaseQty', 'purchasePrice', 'wastagePct', 'gramsPerUnit', 'densityGPerMl'].forEach(k => o[k] = num(o[k])); return o; };
-      const calc = () => { const o = Object.assign({}, i, read()); const c = E.ingredientCost(o); const bu = per(E.baseUnitOf(o.purchaseUnit));
-        $('#ingCalc').innerHTML = out('Normalised', c.ok ? nf(3, 0).format(c.baseQty) + ' ' + (bu === 'pc' ? 'pcs' : bu) : '—') + out('Cost per 1 ' + bu, c.ok ? rubg(c.costPerBase) : '—') + out('After wastage', c.ok ? rubg(c.effectiveCostPerBase) : '—') + (c.ok ? '' : '<div style="grid-column:1/-1">' + msgs(c.errors, 'err') + '</div>'); };
-      f.oninput = calc; calc();
-      f.onsubmit = e => { e.preventDefault(); const o = read();
-        if (!o.name.trim()) return toast('Enter a name', 1);
-        const test = E.ingredientCost(Object.assign({}, i, o)); if (!test.ok) return toast(test.errors[0].msg, 1);
-        if ([o.gramsPerUnit, o.densityGPerMl].some(v => v !== null && !(v > 0))) return toast('Piece weight and density must be more than zero', 1);
-        saveItem(i, o, isNew, afterSave, 'Ingredient'); };
-      const del = $('#ingDel'); if (del) del.onclick = () => delItem(i, used, 'ingredient');
-    });
-}
-function mergeDialog(group) {
-  const vars = liveIng().filter(i => i.group === group);
-  openDlg('<h2>Merge "' + esc(group) + '"</h2><p>The sheet bought this product at different prices. Choose the purchase that becomes the current price. Every recipe will use it; the other variants go to the bin (you can restore them).</p><form id="mF">' +
-    vars.map((v, k) => { const c = E.ingredientCost(v); return '<label class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><input type="radio" name="keep" value="' + esc(v.id) + '"' + (k === 0 ? ' checked' : '') + ' style="width:20px;min-height:20px"><span>' + qtyf(num(v.purchaseQty), v.purchaseUnit) + ' for ' + rub(num(v.purchasePrice)) + ': ' + (c.ok ? rubg(c.costPerBase) + ' per unit' : 'no price') + '<br><span class="small muted">in recipes: ' + (usage(v.id).map(r => esc(r.name)).join(', ') || '—') + '</span></span></label>'; }).join('') +
-    '<div id="mPrev" class="small" style="margin-top:10px"></div><div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Merge</button></div></form>', () => {
-      const f = $('#mF');
-      const plan = () => { const keep = new FormData(f).get('keep'); const ids = vars.map(v => v.id).filter(x => x !== keep);
-        const recs = live(S.rec).filter(r => (r.lines || []).some(l => ids.includes(l.refId)));
-        const ch = recs.map(r => { const r2 = clone(r); r2.lines.forEach(l => { if (l.kind !== 'recipe' && ids.includes(l.refId)) l.refId = keep; }); return { r, r2, a: E.calcRecipe(r, ctx()), b: E.calcRecipe(r2, ctx()) }; });
-        $('#mPrev').innerHTML = ch.length ? '<b>Change in ingredient cost per batch:</b><br>' + ch.map(x => esc(x.r.name) + ': ' + rub(x.a.ingredientCost) + ' → ' + rub(x.b.ingredientCost)).join('<br>') : 'No recipe changes.'; return { keep, ids, ch }; };
-      f.onchange = plan; plan();
-      f.onsubmit = async e => { e.preventDefault(); const p = plan(); const now = new Date().toISOString();
-        for (const x of p.ch) await put('rec', Object.assign(x.r2, { modified: now, version: (x.r2.version || 1) + 1 }));
-        const k = clone(S.ing[p.keep]); k.name = group; k.group = null; k.notes = (k.notes || '') + '\nMerged with: ' + p.ids.map(x => S.ing[x].name).join('; '); await put('ing', k);
-        for (const id of p.ids) await put('ing', Object.assign(clone(S.ing[id]), { deleted: true, deletedAt: now, mergedInto: p.keep }));
-        closeDlg(); toast('Merged'); };
-    });
-}
+function ingDialog(id, afterSave) { return itemDialog(id, afterSave, false); }
+function packDialog(id, afterSave) { return itemDialog(id, afterSave, true); }
 
 /* ================= PACKAGING ================= */
 VIEWS.packaging = {
@@ -1338,33 +1521,6 @@ VIEWS.packaging = {
           return '<tr class="click" data-act="ing-edit" data-id="' + esc(p.id) + '"><td><b>' + esc(p.name) + '</b>' + (p.supplier ? '<br><span class="small muted">' + esc(p.supplier) + '</span>' : '') + '</td><td class="n">' + rub(num(p.purchasePrice)) + '</td><td class="n">' + (isNum(num(p.purchaseQty)) ? nf(0, 0).format(num(p.purchaseQty)) : '—') + '</td><td class="n">' + (c.ok ? '<b>' + rub(c.effectiveCostPerBase, 4) + '</b>' : '<span class="tag bad">' + esc(c.errors[0].msg) + '</span>') + '</td><td class="n">' + (ch ? '<span class="tag ' + (ch.change > 0 ? 'bad' : 'ok') + '">' + (ch.change > 0 ? '+' : '') + pct(ch.change) + '</span>' : '<span class="muted small">—</span>') + '</td><td class="small">' + (used.map(r => esc(r.name) + ' (' + r.packaging.filter(x => x.refId === p.id).map(x => numOut(num(x.unitsPerItem))).join('+') + ')').join(', ') || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">No packaging items yet. Add containers, jars, lids, boxes, capsules or bags.</div>') + '</div>';
   }
 };
-function packDialog(id, afterSave) {
-  const isNew = !id; const i = isNew ? { id: uid('p'), kind: 'packaging', name: '', category: 'Packaging', supplier: '', purchaseQty: null, purchaseUnit: 'pcs', purchasePrice: null, purchaseDate: today(), notes: '', history: [], deleted: false } : clone(S.ing[id]);
-  const used = isNew ? [] : usage(i.id);
-  openDlg('<h2>' + (isNew ? 'New packaging item' : esc(i.name)) + '</h2>' + legend + '<form id="pkF"><div class="fields">' +
-    fld('Name *', 'name="name" required value="' + esc(i.name) + '"', 'e.g. 500 ml container, jar lid, gift box') +
-    fld('Supplier', 'name="supplier" value="' + esc(i.supplier) + '"') +
-    fld('Total cost of the purchase, ₽ *', 'name="purchasePrice" inputmode="decimal" value="' + esc(numOut(num(i.purchasePrice))) + '"') +
-    fld('Number of units purchased *', 'name="purchaseQty" inputmode="decimal" value="' + esc(numOut(num(i.purchaseQty))) + '"') +
-    fld('Purchase date', 'name="purchaseDate" type="date" value="' + esc(i.purchaseDate || '') + '"') +
-    '<div id="pkCalc" style="display:contents"></div></div>' +
-    '<p class="small muted">In each recipe you enter the units used per item sold (for example 1 jar + 1 lid, or 3 capsules). The app multiplies them by this cost per unit.</p>' +
-    '<label class="f" style="margin-top:12px"><span>Notes</span><textarea name="notes">' + esc(i.notes) + '</textarea></label>' +
-    (used.length ? '<p class="small muted">Used in: ' + used.map(r => esc(r.name)).join(', ') + '.</p>' : '') +
-    histTable((i.history || []).slice().reverse()) +
-    '<div class="row" style="margin-top:18px">' + (!isNew ? '<button type="button" class="btn warn" id="pkDel">Delete</button>' : '') + '<span class="spacer"></span><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Save</button></div></form>', () => {
-      const f = $('#pkF');
-      const read = () => { const o = Object.fromEntries(new FormData(f)); o.purchaseQty = num(o.purchaseQty); o.purchasePrice = num(o.purchasePrice); o.purchaseUnit = 'pcs'; o.kind = 'packaging'; o.category = 'Packaging'; return o; };
-      const calc = () => { const c = E.ingredientCost(Object.assign({}, i, read())); $('#pkCalc').innerHTML = out('Cost per unit', c.ok ? rub(c.costPerBase, 4) : '—') + (c.ok ? '' : '<div style="grid-column:1/-1">' + msgs(c.errors, 'err') + '</div>'); };
-      f.oninput = calc; calc();
-      f.onsubmit = e => { e.preventDefault(); const o = read();
-        if (!o.name.trim()) return toast('Enter a name', 1);
-        const test = E.ingredientCost(Object.assign({}, i, o)); if (!test.ok) return toast(test.errors[0].msg, 1);
-        saveItem(i, o, isNew, afterSave, 'Packaging item'); };
-      const del = $('#pkDel'); if (del) del.onclick = () => delItem(i, used, 'packaging item');
-    });
-}
-
 /* ================= PRICE CALCULATOR ================= */
 const PC = { src: '', q: '', cat: 'all', weight: null, margin: null, step: 10 };
 function pcSelect(id) {
@@ -1463,11 +1619,11 @@ VIEWS.sales = {
   },
   after() {
     const f = $('#saleF');
-    const calc = () => { const o = Object.fromEntries(new FormData(f)); const r = S.rec[o.recipeId]; const a = r ? analyze(r) : null; const c = a && a.c.ok ? a.c : null;
+    const calc = () => { const o = Object.fromEntries(new FormData(f)); const r = S.rec[o.recipeId]; const a = r ? analyze(r, o.date && o.date < today() ? { asOf: o.date } : null) : null; const c = a && a.c.ok ? a.c : null;
       const w = num(o.weightG); let items = num(o.items); if (!(items > 0) && c && w > 0 && c.portionWeightG) items = Math.max(1, Math.round(w / c.portionWeightG));
       const pk = c && isNum(c.packagingPerItem) && items > 0 ? c.packagingPerItem * items : (c && !c.packagingPerItem ? 0 : null);
       const s = { weightG: w, costPerGram: c ? c.costPerGram : null, price: num(o.price), packagingCost: pk }; const fg = E.saleFigures(s);
-      $('#saleCalc').innerHTML = out('Product cost per gram today', rubg(s.costPerGram)) + out('Packaging', isNum(pk) ? rub(pk) + (items ? ' (' + nf(2, 0).format(items) + ' items)' : '') : '—') + out('Gross profit', fg.ok ? rub(fg.grossProfit) + ' · ' + pct(fg.margin) : '—') + (r && a && !a.c.ok ? '<div style="grid-column:1/-1">' + msgs(['The recipe cost is incomplete, so this sale will be saved without a cost.'], 'warn') + '</div>' : ''); return { o, s, items }; };
+      $('#saleCalc').innerHTML = out(o.date && o.date < today() ? 'Product cost per gram on ' + fdate(o.date) : 'Product cost per gram today', rubg(s.costPerGram)) + out('Packaging', isNum(pk) ? rub(pk) + (items ? ' (' + nf(2, 0).format(items) + ' items)' : '') : '—') + out('Gross profit', fg.ok ? rub(fg.grossProfit) + ' · ' + pct(fg.margin) : '—') + (r && a && !a.c.ok ? '<div style="grid-column:1/-1">' + msgs(['The recipe cost is incomplete, so this sale will be saved without a cost.'], 'warn') + '</div>' : ''); return { o, s, items }; };
     f.oninput = calc; calc();
     f.onsubmit = async e => { e.preventDefault(); const { o, s, items } = calc();
       if (!(s.weightG > 0)) return toast('Weight must be more than zero', 1); if (!(s.price >= 0)) return toast('The amount must be a number, zero or more', 1);
@@ -1515,7 +1671,7 @@ VIEWS.audit = {
         ['', '"Purchased Weight" and "Price Paid" totals add up different products and mean nothing; in Banana/Carrot Bread and Muffins they are also incomplete. Not used.'],
         ['', 'Extra 4 is an untitled liver recipe (imported as "Untitled liver recipe"); Extra 5 is a nameless copy of Lasagna (not imported). The sheet has no labour, energy or overhead: add them under Other costs if you want them in the price.']
       ].map(([c, t]) => '<li class="' + c + '">' + esc(t) + '</li>').join('') + '</ul></div></div>' +
-      '<div class="card" style="margin-bottom:16px"><h2>How the data was brought across</h2><ul class="small"><li>Each purchase in the sheet became an ingredient in English. Where the same product was bought at different prices (milk, butter, onion…) there are several variants with the price in the name, so the recipe costs match the sheet. "Merge" on the Ingredients page keeps one current price.</li><li>Recipe names are in Russian; the sheet tab name is in each recipe\'s description. Categories were assigned by the app; change them as you like.</li><li>Containers, jars, lids, capsules and the gift box are on the Packaging page with total cost and units bought, and each recipe lists units per item sold.</li><li>The sheet has no finished (cooked) weights, so each recipe uses the raw weight for now and is marked "finished weight not weighed".</li><li>The selling weight and margin from each Gross Margin Calculator became the recipe\'s item weight and target margin. Prices round to ₽10.</li><li>Daily Sales became the sales log. Packs per sale were estimated from the weight; edit a sale if that is wrong.</li></ul></div>' +
+      '<div class="card" style="margin-bottom:16px"><h2>How the data was brought across</h2><ul class="small"><li>Each product is one ingredient. Where the sheet bought the same product at different prices (milk, butter, onion…), every price is kept as a separate purchase in its history. Recipes use the most recent purchase; past sales keep the cost they were recorded with. The sheet has no purchase dates, so add them on each ingredient to see its price chart.</li><li>Recipe names are in Russian; the sheet tab name is in each recipe\'s description. Categories were assigned by the app; change them as you like.</li><li>Containers, jars, lids, capsules and the gift box are on the Packaging page with total cost and units bought, and each recipe lists units per item sold.</li><li>The sheet has no finished (cooked) weights, so each recipe uses the raw weight for now and is marked "finished weight not weighed".</li><li>The selling weight and margin from each Gross Margin Calculator became the recipe\'s item weight and target margin. Prices round to ₽10.</li><li>Daily Sales became the sales log. Packs per sale were estimated from the weight; edit a sale if that is wrong.</li></ul></div>' +
       '<div class="card"><h2>Cost per gram: sheet vs app</h2>' + (recs.length ? '<div class="scroll"><table class="stack"><thead><tr><th>Recipe</th><th class="n">Recipe tab</th><th class="n">Cost Price Sheet</th><th class="n">App</th><th class="n">Difference</th><th>Why</th></tr></thead><tbody>' + recs.sort(byName).map(r => { const a = analyze(r); const sh = r.sheet.costPerGram; const ap = a.c.costPerGram; const d = isNum(ap) && isNum(sh) && sh ? ap / sh - 1 : null;
         return '<tr><td><a href="#recipe-' + esc(r.id) + '">' + esc(r.name) + '</a><br><span class="small muted">tab "' + esc(r.sheet.tab) + '"</span></td><td class="n">' + rubg(sh) + '</td><td class="n">' + rubg(r.sheet.costPriceSheet) + '</td><td class="n"><b>' + rubg(ap) + '</b></td><td class="n">' + (isNum(d) ? '<span class="tag ' + (Math.abs(d) > 0.05 ? 'bad' : 'ok') + '">' + (d > 0 ? '+' : '') + pct(d) + '</span>' : '—') + '</td><td class="small">' + esc(RECON_NOTES[r.id] || (isNum(d) && Math.abs(d) < 0.002 ? 'Matches.' : 'Small difference: packaging is no longer added to the weight or the product cost; it is counted per item instead.')) + '</td></tr>'; }).join('') + '</tbody></table></div><p class="small muted">The app\'s cost per gram is the product only. Packaging is added per item on top, so item costs are higher than the sheet\'s where several packs come from one batch.</p>' : '<p class="muted">No sheet data on this device.</p>') + '</div>';
   }
@@ -1565,6 +1721,7 @@ function restoreDialog(o) {
     const bad = x => !x || typeof x.id !== 'string' || !/^[A-Za-z0-9_.~:@+-]{1,120}$/.test(x.id);
     let n = 0; for (const [k, arr] of [['ing', o.ingredients], ['rec', o.recipes], ['sales', o.sales || []]]) for (const x of arr) { if (bad(x)) continue; S[k][x.id] = clone(x); n++; }
     if (o.settings) S.settings = Object.assign(clone(DEFAULTS), S.settings, o.settings);
+    if (!S.settings.purchasesV2 || Object.values(S.ing).some(i => !i.deleted && i.group)) await migratePurchases();
     await persist(); schedule(); toast('Loaded ' + n + ' records');
   });
 }
@@ -1580,7 +1737,7 @@ function csvImport(text) {
   confirmDlg('Import ingredients', '<p>Ready: ' + ok.length + ' (new: ' + ok.filter(o => !names[o.name.toLowerCase()]).length + ', price updates: ' + ok.filter(o => names[o.name.toLowerCase()]).length + ').</p>' + (bad.length ? '<div class="msg err">Skipped ' + bad.length + ':<ul>' + bad.slice(0, 20).map(b => '<li>' + esc(b) + '</li>').join('') + '</ul></div>' : ''), 'Import', async () => {
     const now = new Date().toISOString();
     for (const o of ok) { const ex = names[o.name.toLowerCase()]; const h = { date: o.purchaseDate, purchaseQty: o.purchaseQty, purchaseUnit: o.purchaseUnit, purchasePrice: o.purchasePrice, source: 'CSV import' };
-      if (ex) S.ing[ex.id] = Object.assign(clone(ex), { purchaseQty: o.purchaseQty, purchaseUnit: o.purchaseUnit, purchasePrice: o.purchasePrice, purchaseDate: o.purchaseDate, supplier: o.supplier || ex.supplier, history: (ex.history || []).concat([h]), modified: now });
+      if (ex) S.ing[ex.id] = Object.assign(clone(ex), { purchaseQty: o.purchaseQty, purchaseUnit: o.purchaseUnit, purchasePrice: o.purchasePrice, purchaseDate: o.purchaseDate, supplier: o.supplier || ex.supplier, history: (ex.history || []).concat([Object.assign({ id: uid('pu'), supplier: o.supplier || '' }, h)]), modified: now }); if (ex) E.syncCurrent(S.ing[ex.id]);
       else { const n = Object.assign({ id: uid('i'), notes: '', wastagePct: null, gramsPerUnit: null, densityGPerMl: null, deleted: false, created: now, modified: now, history: [h] }, o); S.ing[n.id] = n; } }
     await persist(); schedule(); toast('Imported ' + ok.length);
   });
@@ -1679,7 +1836,6 @@ document.addEventListener('click', async e => {
   if (a === 'ing-new') return ingDialog(null);
   if (a === 'pack-new') return packDialog(null);
   if (a === 'ing-edit') return ingDialog(t.dataset.id);
-  if (a === 'merge') { e.stopPropagation(); return mergeDialog(t.dataset.g); }
   if (a === 'price-it') { pcSelect(t.dataset.id); return; }
   if (a === 'install') { if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; installBox(); } return; }
   if (a === 'ios-install') return openDlg('<h2>Install on iPhone or iPad</h2><ol><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol><p class="small muted">The logo appears on your home screen and the app opens full screen, works offline, and keeps its data on this device.</p><div class="row" style="justify-content:flex-end"><button class="btn pri" data-act="dlg-close">OK</button></div>');
