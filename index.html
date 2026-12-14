@@ -128,6 +128,7 @@ details summary{cursor:pointer;font-weight:650;min-height:32px}
  .logo img{width:40px;height:40px}.logo b{font-size:18px}
  nav{flex-direction:row;overflow-x:auto;width:100%;scrollbar-width:none}nav a{white-space:nowrap;flex:none;min-height:40px;padding:8px 12px}.side .store{display:none}.split{grid-template-columns:1fr}.sticky{position:static}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,110px) minmax(0,1fr) auto}.card{padding:16px}}
+@media(max-width:600px){.lines thead{display:none}.lines,.lines tbody{display:block}.lines tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;gap:6px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.lines td{border:0;padding:0!important;width:auto!important;min-width:0!important;text-align:left}.lines td:first-child{grid-column:1/-1}.lines td[data-h]::before{content:attr(data-h);display:block;font-size:11.5px;color:var(--muted)}.lines td:last-child{grid-column:3;grid-row:2;align-self:end}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -1020,13 +1021,13 @@ function makeEditor(d, srcId) {
   if (!d.pricing.rounding) d.pricing.rounding = clone(S.settings.rounding);
   ed.html = () => {
     const recOpts = live(S.rec).filter(r => r.id !== d.id).sort(byName);
-    const lineRow = (l, i) => '<tr data-line="' + i + '"><td style="min-width:220px"><select data-l="ref" aria-label="Ingredient">' + ingOptions(l.kind === 'recipe' ? '' : 'i:' + l.refId) + (recOpts.length ? '<optgroup label="Own preparations (your recipes)">' + recOpts.map(r => opt('r:' + r.id, r.name, l.kind === 'recipe' && l.refId === r.id)).join('') + '</optgroup>' : '') + '</select></td>' +
-      '<td style="width:100px"><input data-l="qty" inputmode="decimal" value="' + esc(numOut(l.qty)) + '" aria-label="Quantity"></td>' +
-      '<td style="min-width:74px"><select data-l="unit" aria-label="Unit">' + Object.keys(E.UNITS).map(u => opt(u, E.UNITS[u].label, l.unit === u)).join('') + '</select></td>' +
-      '<td class="n" data-lc="unit"></td><td class="n" data-lc="cost"></td><td style="width:44px"><button class="link" data-act="line-del" data-i="' + i + '" aria-label="Remove line">✕</button></td></tr>';
+    const lineRow = (l, i) => '<tr data-line="' + i + '"><td style="min-width:220px"><select data-l="ref" aria-label="Ingredient">' + ingOptions(l.kind === 'recipe' ? '' : 'i:' + l.refId) + (recOpts.length ? '<optgroup label="Own preparations (your recipes)">' + recOpts.map(r => opt('r:' + r.id, r.name, l.kind === 'recipe' && l.refId === r.id)).join('') + '</optgroup>' : '') + '</select><div class="small muted" data-lc="info" style="margin-top:3px"></div></td>' +
+      '<td style="width:100px" data-h="Used"><input data-l="qty" inputmode="decimal" value="' + esc(numOut(l.qty)) + '" aria-label="Quantity"></td>' +
+      '<td style="min-width:74px" data-h="Unit"><select data-l="unit" aria-label="Unit">' + Object.keys(E.UNITS).map(u => opt(u, E.UNITS[u].label, l.unit === u)).join('') + '</select></td>' +
+      '<td class="n" data-lc="unit" data-h="Unit cost"></td><td class="n" data-lc="cost" data-h="Recipe cost"></td><td style="width:44px"><button class="link" data-act="line-del" data-i="' + i + '" aria-label="Remove line">✕</button></td></tr>';
     const packRow = (p, i) => '<tr data-pack="' + i + '"><td style="min-width:220px"><select data-k="ref" aria-label="Packaging item">' + packOptions(p.refId) + '</select></td>' +
-      '<td style="width:100px"><input data-k="units" inputmode="decimal" value="' + esc(numOut(p.unitsPerItem)) + '" aria-label="Units per item sold"></td>' +
-      '<td class="n" data-pc="unit"></td><td class="n" data-pc="item"></td><td class="n" data-pc="batch"></td><td style="width:44px"><button class="link" data-act="pack-del" data-i="' + i + '" aria-label="Remove packaging">✕</button></td></tr>';
+      '<td style="width:100px" data-h="Units per item sold"><input data-k="units" inputmode="decimal" value="' + esc(numOut(p.unitsPerItem)) + '" aria-label="Units per item sold"></td>' +
+      '<td class="n" data-pc="unit" data-h="Cost per unit"></td><td class="n" data-pc="item" data-h="Per item"></td><td class="n" data-pc="batch" data-h="Per batch"></td><td style="width:44px"><button class="link" data-act="pack-del" data-i="' + i + '" aria-label="Remove packaging">✕</button></td></tr>';
     const ex = d.extraCosts || [];
     return '<div class="top"><div><p><a href="#recipes">← Recipes</a></p><h1 id="edTitle">' + esc(d.name || 'New recipe') + '</h1><p>' + (d.version ? 'Version ' + esc(d.version) + ' · created ' + fdate(d.created) + ' · edited ' + fdate(d.modified) : 'Not saved yet') + (d.archived ? ' · <span class="tag mid">archived</span>' : '') + '</p></div>' +
       '<div class="row"><span id="dirty" class="small muted"></span><button class="btn pri" data-act="rec-save">Save</button>' + (srcId !== 'new' ? '<button class="btn" data-act="rec-dup">Duplicate</button><button class="btn" data-act="rec-arch">' + (d.archived ? 'Restore from archive' : 'Archive') + '</button><button class="btn warn" data-act="rec-del">Delete</button>' : '') + '</div></div>' + legend +
@@ -1034,7 +1035,7 @@ function makeEditor(d, srcId) {
       '<div class="card"><h2>Product</h2><div class="fields">' + fld('Recipe name *', 'data-f="name" value="' + esc(d.name) + '" required', 'may be in Russian') +
         '<label class="f"><span>Category</span><select data-f="category">' + REC_CATS.concat(d.category && !REC_CATS.includes(d.category) ? [d.category] : []).map(c => opt(c, c, d.category === c)).join('') + '</select></label></div>' +
         '<label class="f" style="margin-top:12px"><span>Description</span><textarea data-f="description">' + esc(d.description) + '</textarea></label></div>' +
-      '<div class="card"><h2>Ingredients</h2><p class="small muted">Enter the quantity that goes into one batch. The cost comes from today\'s purchase price.</p><div class="scroll"><table class="lines"><thead><tr><th>Ingredient</th><th>Qty</th><th>Unit</th><th class="n">Unit cost</th><th class="n">Cost</th><th></th></tr></thead><tbody id="lines">' + d.lines.map(lineRow).join('') + '</tbody></table></div>' +
+      '<div class="card"><h2>Ingredients</h2><p class="small muted">Enter the quantity that goes into one batch. The cost comes from today\'s purchase price.</p><div class="scroll"><table class="lines"><thead><tr><th>Ingredient (purchased weight · price paid)</th><th>Used</th><th>Unit</th><th class="n">Unit cost</th><th class="n">Recipe cost</th><th></th></tr></thead><tbody id="lines">' + d.lines.map(lineRow).join('') + '</tbody></table></div><div id="lineTot" class="res" style="margin-top:10px"></div>' +
         '<div class="row" style="margin-top:10px"><button class="btn sm" data-act="line-add">+ Add ingredient</button><button class="btn sm" data-act="ing-new-inline">+ New ingredient</button></div></div>' +
       '<div class="card"><h2>Yield and items</h2><div class="fields">' +
         out('Raw ingredient weight', '<span id="o-raw"></span>', 'lines with unknown weight are left out') +
@@ -1081,6 +1082,11 @@ function makeEditor(d, srcId) {
     const a = analyze(d), c = a.c, pr = a.pr;
     $$('#lines tr').forEach(tr => { const l = c.lines[+tr.dataset.line]; if (!l) return; $('[data-lc=unit]', tr).innerHTML = l.ok ? rubg(l.unitCost) + '<span class="small muted">/' + per(l.baseUnit || 'g') + '</span>' : ''; $('[data-lc=cost]', tr).innerHTML = l.ok ? '<b>' + rub(l.cost) + '</b>' : '<span class="tag bad" title="' + esc(l.errors[0] && l.errors[0].msg) + '">' + esc(l.errors[0] ? l.errors[0].msg : 'error') + '</span>'; });
     $$('#packs tr').forEach(tr => { const p = c.packLines[+tr.dataset.pack]; if (!p) return; $('[data-pc=unit]', tr).innerHTML = p.ok ? rub(p.unitCost) : ''; $('[data-pc=item]', tr).innerHTML = p.ok ? '<b>' + rub(p.perItem) + '</b>' : '<span class="tag bad">' + esc(p.errors[0] ? p.errors[0].msg : 'error') + '</span>'; $('[data-pc=batch]', tr).innerHTML = p.ok && isNum(p.batch) ? rub(p.batch) : '—'; });
+    $$('#lines tr').forEach(tr => { const l = c.lines[+tr.dataset.line], el = $('[data-lc=info]', tr); if (!l || !el) return;
+      if (l.kind === 'recipe') { el.textContent = l.ok ? 'Own recipe · ' + rubg(l.unitCost) + ' per gram' : ''; return; }
+      const i = S.ing[l.refId]; if (!i) { el.textContent = ''; return; } const ic = E.ingredientCost(i);
+      el.textContent = 'Bought ' + qtyf(num(i.purchaseQty), i.purchaseUnit) + ' · paid ' + rub(num(i.purchasePrice)) + (ic.ok ? ' · ' + rubg(ic.effectiveCostPerBase) + ' per ' + per(ic.baseUnit) : ''); });
+    $('#lineTot').innerHTML = '<dt>Recipe cost (ingredients)</dt><dd>' + rub(c.ingredientCost) + '</dd><dt>Used weight (raw)</dt><dd>' + (c.rawWeightG ? g(c.rawWeightG, 1) : '—') + '</dd><dt>Cost per gram, raw weight</dt><dd>' + rubg(isNum(c.ingredientCost) && c.rawWeightG ? c.ingredientCost / c.rawWeightG : null) + '</dd><dt>Cost per gram, finished weight</dt><dd>' + rubg(c.ingredientCostPerGram) + '</dd><dt>Cost per kg / per 500 g (finished)</dt><dd>' + (isNum(c.ingredientCostPerGram) ? rub(c.ingredientCostPerGram * 1000) + ' / ' + rub(c.ingredientCostPerGram * 500) : '—') + '</dd>';
     c.extras.forEach((x, i) => { const el = $('[data-xc="' + i + '"]'); if (el) el.innerHTML = x.enabled ? (x.error ? '<span class="tag bad">' + esc(x.error) + '</span>' : rub(x.total)) : '<span class="muted">off</span>'; });
     $('#o-raw').textContent = c.rawWeightG ? g(c.rawWeightG, 1) : '—';
     $('#o-loss').textContent = isNum(c.yieldLossG) ? g(c.yieldLossG, 1) + ' (' + pct(c.yieldLossPct) + ')' : '—';
@@ -1592,7 +1598,17 @@ async function saveRecipe(quiet) {
 document.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.filter; if (f) { F[f] = e.target.value; render(); } });
 window.addEventListener('beforeunload', e => { if (editor && editor.dirty) { e.preventDefault(); e.returnValue = ''; } });
 window.addEventListener('hashchange', () => { if (editor && editor.dirty && !location.hash.startsWith('#recipe-' + editor.d.id) && location.hash !== '#recipe-new') { const back = '#recipe-' + (editor.srcId === 'new' ? 'new' : editor.d.id); const go = location.hash; history.replaceState(null, '', back); confirmDlg('Leave without saving?', 'This recipe has unsaved changes.', 'Leave', () => { editor = null; location.hash = go; }, true); return; } route(); });
-route(); storeBadge(); installBox(); initStore();
+async function loadFromLink() {
+  const m = location.hash.match(/^#load=([A-Za-z0-9_-]+)$/); if (!m) return;
+  history.replaceState(null, '', location.pathname + '#home');
+  try {
+    if (!window.DecompressionStream) throw new Error('This browser cannot open data links. Use Settings → Restore with the data file instead.');
+    const b = Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
+    const txt = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
+    restoreDialog(JSON.parse(txt));
+  } catch (e) { toast('Could not read the data link: ' + (e && e.message || e), 1); }
+}
+route(); storeBadge(); installBox(); initStore().then(loadFromLink);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
