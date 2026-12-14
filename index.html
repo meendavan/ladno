@@ -336,10 +336,14 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
   // Older data kept the same product as several ingredients ("Milk (1000 g · ₽95)", ...), one per price.
   // This turns each such group into ONE ingredient whose purchases hold every price. Nothing is thrown away:
   // the other records are kept in the bin with mergedInto, and recipes are pointed at the combined ingredient.
+  var NAME_WITH_PRICE = /^(.*\S)\s*\((?:[^()]*·[^()]*|[^()]*₽[^()]*)\)\s*$/;
+  function nameHasPrice(name) { return NAME_WITH_PRICE.test(name || ''); }
   function consolidateIngredients(data, now) {
     now = now || new Date().toISOString();
     var ings = data.ingredients, groups = {}, order = [], moved = {}, report = [];
-    Object.keys(ings).forEach(function (id) { var i = ings[id]; if (i.deleted || !i.group) return; var g = i.kind + '|' + i.group; if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(i); });
+    Object.keys(ings).forEach(function (id) { var i = ings[id]; if (i.deleted) return;
+      if (!i.group) { var m = NAME_WITH_PRICE.exec(i.name || ''); if (m) i.group = m[1]; }
+      if (!i.group) return; var g = i.kind + '|' + i.group; if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(i); });
     order.forEach(function (g) {
       var list = groups[g], keep = list[0], hist = [];
       list.forEach(function (v) {
@@ -665,7 +669,7 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
 
   return {
     UNITS: UNITS, COST_CATS: COST_CATS, num: num, isNum: isNum, baseUnitOf: baseUnitOf, toGrams: toGrams, convertToBase: convertToBase,
-    ingredientCost: ingredientCost, priceChange: priceChange, purchases: purchases, purchaseOf: purchaseOf, syncCurrent: syncCurrent, priceSeries: priceSeries, priceTrend: priceTrend, consolidateIngredients: consolidateIngredients, addDays: addDays, costCatLabel: costCatLabel, calcRecipe: calcRecipe,
+    ingredientCost: ingredientCost, priceChange: priceChange, purchases: purchases, purchaseOf: purchaseOf, syncCurrent: syncCurrent, priceSeries: priceSeries, priceTrend: priceTrend, consolidateIngredients: consolidateIngredients, nameHasPrice: nameHasPrice, addDays: addDays, costCatLabel: costCatLabel, calcRecipe: calcRecipe,
     marginToMarkup: marginToMarkup, markupToMargin: markupToMargin, validatePct: validatePct, priceFromCost: priceFromCost,
     analyzePrice: analyzePrice, roundPrice: roundPrice, priceRecipe: priceRecipe, scenarioTable: scenarioTable,
     sensitivity: sensitivity, costDrivers: costDrivers, assess: assess, saleFigures: saleFigures, aggregateSales: aggregateSales
@@ -900,6 +904,10 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
     t('Whole item: cost of one item = the batch cost', cl.portionCost, cl.totalBatchCost);
     t('Whole item: one item per batch', cl.portions, 1);
     t('Whole item: item weight = finished weight', cl.portionWeightG, 913);
+    var d2 = { ingredients: { e1: { id: 'e1', kind: 'ingredient', name: 'Eggs (10 pcs · ₽89)', purchaseQty: 10, purchaseUnit: 'pcs', purchasePrice: 89 }, e2: { id: 'e2', kind: 'ingredient', name: 'Eggs (10 pcs · ₽99)', purchaseQty: 10, purchaseUnit: 'pcs', purchasePrice: 99 }, k: { id: 'k', kind: 'ingredient', name: 'Flour (for dusting)', purchaseQty: 1, purchaseUnit: 'kg', purchasePrice: 50 } }, recipes: {} };
+    E.consolidateIngredients(d2);
+    t('Name with weight and price, without a group, still becomes plain "Eggs"', d2.ingredients.e1.name + ' ' + d2.ingredients.e1.history.length, 'Eggs 2');
+    t('A normal name in brackets is left alone', d2.ingredients.k.name, 'Flour (for dusting)');
     return out;
   };
 });
@@ -967,7 +975,7 @@ async function initStore() {
   try { if (navigator.storage && navigator.storage.persist) S.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist()); } catch (e) { S.persisted = null; }
   if (!Object.keys(S.ing).length && !Object.keys(S.rec).length && !Object.keys(S.sales).length && !S.settings.seededAt) await loadSeed(false);
   else if (!S.settings.englishNames) await migrateEnglish();
-  if (!S.settings.purchasesV2) await migratePurchases();
+  if (!S.settings.purchasesV2 || Object.values(S.ing).some(i => !i.deleted && (i.group || E.nameHasPrice(i.name)))) await migratePurchases();
   if (!S.settings.wholeV1) await migrateWhole();
   storeBadge(); render();
 }
@@ -984,7 +992,7 @@ async function migrateEnglish() {
 }
 // One-time update: the same product bought at several prices becomes one ingredient with all its purchases.
 async function migratePurchases() {
-  const hasGroups = Object.values(S.ing).some(i => !i.deleted && i.group);
+  const hasGroups = Object.values(S.ing).some(i => !i.deleted && (i.group || E.nameHasPrice(i.name)));
   if (hasGroups) {
     try { await idbReq('readwrite', st => st.put(backupObj(), 'before-purchase-history')); } catch (e) { try { localStorage.setItem('ladno-before-purchase-history', JSON.stringify(backupObj())); } catch (e2) {} }
     E.consolidateIngredients({ ingredients: S.ing, recipes: S.rec });
@@ -1890,7 +1898,12 @@ async function loadFromLink() {
   } catch (e) { toast('Could not read the data link: ' + (e && e.message || e), 1); }
 }
 route(); storeBadge(); installBox(); initStore().then(loadFromLink);
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update(); }); }).catch(() => {});
+  // When a new version takes over, reload once so it shows straight away.
+  let reloaded = false; const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadController || reloaded) return; reloaded = true; const d = $('#dlg'); if (d && d.open) return; location.reload(); });
+}
 }
 </script>
 </body>
