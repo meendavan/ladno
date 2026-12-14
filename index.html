@@ -1,0 +1,1600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ЛАДНО — Costing & Pricing</title>
+<meta name="description" content="Recipe costing, packaging, pricing and sales for ЛАДНО. Works offline; all data stays on this device.">
+<meta name="theme-color" content="#455541">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ЛАДНО">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{color-scheme:light;
+--porcelain:#F4F0E7;--botanical:#455541;--oat:#B7A58A;--terracotta:#B66F52;--stone:#D8D4C8;--charcoal:#292D27;
+--bg:#F4F0E7;--ink:#292D27;--card:#FBF9F4;--line:#D8D4C8;--muted:#5f6359;--brand:#455541;--accent:#B66F52;--field:#fff;--calc:#EEEADF;--good:#455541;--side:#455541}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{line-height:1.15;margin:0 0 .4em;font-weight:650}
+h1{font-size:clamp(24px,3.4vw,34px);font-family:Georgia,"Times New Roman",serif;font-weight:600}h2{font-size:20px;margin-top:4px}h3{font-size:16.5px}
+a{color:var(--brand)}
+.app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+.side{background:var(--side);color:#F4F0E7;padding:22px 16px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:16px;overflow:auto}
+.logo{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
+.logo img{width:58px;height:58px;border-radius:50%;flex:none;background:#F4F0E7}
+.logo b{font:600 22px/1 Georgia,serif;letter-spacing:.08em;display:block}
+.logo small{font-size:12px;opacity:.85}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{color:#F4F0E7;text-decoration:none;padding:10px 12px;border-radius:10px;display:flex;align-items:center;gap:10px;min-height:44px;opacity:.88}
+nav a:hover{background:rgba(244,240,231,.08);opacity:1}
+nav a.on{background:#F4F0E7;color:#292D27;opacity:1;font-weight:650}
+nav a i{width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor;flex:none}
+nav a.on i{background:#B66F52;border-color:#B66F52}
+.side .store{margin-top:auto;font-size:12.5px;opacity:.9;border-top:1px solid rgba(244,240,231,.2);padding-top:12px}
+.side .btn{background:#F4F0E7;color:#292D27;border-color:#F4F0E7}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#B7A58A;margin-right:6px}
+.dot.ok{background:#A9C19F}.dot.warn{background:#E0A285}
+main{padding:28px clamp(14px,3vw,40px) calc(80px + env(safe-area-inset-bottom));max-width:1280px;width:100%}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.top p{margin:0;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 1px 2px rgba(41,45,39,.04)}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi span{font-size:13px;color:var(--muted);display:block}
+.kpi b{font-size:26px;font-weight:650;display:block;line-height:1.2;margin-top:2px}
+.kpi small{font-size:13px;color:var(--muted)}
+.kpi.hero{background:var(--botanical);color:#F4F0E7;border-color:var(--botanical)}.kpi.hero span,.kpi.hero small{color:#E4DCCB}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 18px;min-height:44px;cursor:pointer;font-weight:650;display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--oat)}
+.btn.pri{background:var(--botanical);color:#F4F0E7;border-color:var(--botanical)}
+.btn.pri:hover{filter:brightness(1.1)}
+.btn.warn{color:var(--accent);border-color:var(--accent)}
+.btn.sm{min-height:36px;padding:5px 12px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.link{background:none;border:0;color:var(--brand);cursor:pointer;padding:4px;text-decoration:underline;text-underline-offset:3px;min-height:32px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13.5px;color:var(--muted)}
+label.f>span{font-weight:650}
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:16px;min-height:44px;width:100%}
+textarea{min-height:80px;resize:vertical}
+input:hover,select:hover{border-color:var(--oat)}
+input.bad{border-color:var(--accent);background:#fbefe9}
+.out{background:var(--calc);border:1px dashed var(--oat);border-radius:10px;padding:9px 11px;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:650;color:var(--ink)}
+.out em{font-style:normal;font-weight:500;font-size:11.5px;color:var(--muted)}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:6px 0 14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:18px;height:14px;border-radius:4px;border:1px solid var(--line);background:var(--field)}
+.sw.c{background:var(--calc);border-style:dashed;border-color:var(--oat)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:12.5px;font-weight:650;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--calc)}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;background:var(--calc);color:var(--muted);white-space:nowrap}
+.tag.ok{background:#dfe6db;color:var(--good)}
+.tag.bad{background:#f3e0d7;color:var(--accent)}
+.tag.mid{background:#efe7d8;color:#7b6a4d}
+.msg{border-radius:12px;padding:12px 14px;margin:10px 0;font-size:14.5px;border:1px solid}
+.msg.err{border-color:var(--accent);background:#f8ebe5}
+.msg.warn{border-color:var(--oat);background:#f3eee3}
+.msg.info{border-color:var(--line);background:var(--calc)}
+.msg ul{margin:4px 0 0;padding-left:18px}
+.big{font-size:clamp(30px,4vw,44px);font-weight:650;line-height:1.05}
+.muted{color:var(--muted)}.small{font-size:13.5px}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.bar .tr{background:var(--calc);border-radius:6px;height:16px;position:relative;overflow:hidden}
+.bar .fl{background:var(--botanical);height:100%;border-radius:6px}
+.bar .fl.t{background:var(--accent)}.bar .fl.o{background:var(--oat)}
+.bar .mk{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--charcoal)}
+.bar .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stack100{display:flex;height:22px;border-radius:8px;overflow:hidden;margin:8px 0}
+.split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
+.sticky{position:sticky;top:16px}
+.lines td{padding:6px 6px}
+.lines select,.lines input{min-height:40px;padding:6px 8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--field)}
+.seg button{border:0;background:none;border-radius:999px;padding:7px 14px;cursor:pointer;min-height:38px;font-weight:650;color:var(--muted)}
+.seg button.on{background:var(--botanical);color:#F4F0E7}
+.res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;font-size:15px}
+.res dt{color:var(--muted)}.res dd{margin:0;text-align:right;font-weight:650}
+.res .hd{grid-column:1/-1;font-size:12.5px;font-weight:700;color:var(--brand);margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+.price-hero{background:var(--botanical);color:#F4F0E7;border-radius:14px;padding:16px 18px;margin-bottom:12px}
+.price-hero .big{color:#F4F0E7}
+.price-hero small{color:#E4DCCB}
+dialog{border:0;border-radius:18px;padding:0;max-width:min(720px,94vw);width:100%;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(41,45,39,.45)}
+.dlg{padding:22px;max-height:86vh;overflow:auto}
+.toast{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--charcoal);color:#F4F0E7;padding:12px 18px;border-radius:12px;z-index:9;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.toast.err{background:var(--accent)}
+.empty{text-align:center;padding:40px 16px;color:var(--muted)}
+.ins{display:flex;flex-direction:column;gap:10px;padding:0;margin:0}
+.ins li{list-style:none;padding:10px 12px;border-left:3px solid var(--oat);background:var(--calc);border-radius:0 10px 10px 0}
+.ins li.bad{border-left-color:var(--accent)}.ins li.ok{border-left-color:var(--botanical)}
+details summary{cursor:pointer;font-weight:650;min-height:32px}
+#installBox:empty{display:none}
+@media(max-width:900px){.app{grid-template-columns:1fr}.side{position:sticky;z-index:5;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));gap:10px}
+ .logo img{width:40px;height:40px}.logo b{font-size:18px}
+ nav{flex-direction:row;overflow-x:auto;width:100%;scrollbar-width:none}nav a{white-space:nowrap;flex:none;min-height:40px;padding:8px 12px}.side .store{display:none}.split{grid-template-columns:1fr}.sticky{position:static}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,110px) minmax(0,1fr) auto}.card{padding:16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="app">
+ <aside class="side">
+  <a class="logo" href="#home" aria-label="ЛАДНО home">
+   <img src="logo.png" alt="">
+   <span><b>ЛАДНО</b><small>Costing & pricing</small></span>
+  </a>
+  <nav id="nav">
+   <a href="#home" data-v="home"><i></i>Dashboard</a>
+   <a href="#recipes" data-v="recipes"><i></i>Recipes</a>
+   <a href="#ingredients" data-v="ingredients"><i></i>Ingredients</a>
+   <a href="#packaging" data-v="packaging"><i></i>Packaging</a>
+   <a href="#pricing" data-v="pricing"><i></i>Price calculator</a>
+   <a href="#analytics" data-v="analytics"><i></i>Analysis</a>
+   <a href="#sales" data-v="sales"><i></i>Sales log</a>
+   <a href="#audit" data-v="audit"><i></i>Sheet audit</a>
+   <a href="#settings" data-v="settings"><i></i>Settings & backup</a>
+  </nav>
+  <div id="installBox"></div>
+  <div class="store" id="store"><span class="dot"></span>Opening on-device storage…</div>
+ </aside>
+ <main id="main"><div class="empty">Loading…</div></main>
+</div>
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<script>/* ЛАДНО — central calculation engine.
+ * Every screen of the app calls these functions; no financial formula lives anywhere else.
+ * Full floating-point precision is kept internally; rounding happens only in roundPrice()
+ * (a deliberate pricing step) and in the UI's display formatters.
+ * Percentages are decimals internally: 0.4 = 40 %.
+ *
+ * Cost model for one recipe batch:
+ *   ingredient cost  = Σ quantity used × cost per unit (after wastage)
+ *   other direct     = labour, labels, energy … (per batch or per item)
+ *   overhead         = allocated overhead (per batch or per item)
+ *   product cost     = ingredients + other direct + overhead      → spread over the finished weight
+ *   packaging / item = Σ units used per item sold × (total packaging cost ÷ units purchased)
+ *   item cost        = product cost per gram × item weight + packaging per item
+ *   batch cost       = product cost + packaging per item × number of items
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.LadnoEngine = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var UNITS = {
+    g:   { dim: 'mass',  f: 1,    label: 'g' },
+    kg:  { dim: 'mass',  f: 1000, label: 'kg' },
+    ml:  { dim: 'vol',   f: 1,    label: 'ml' },
+    l:   { dim: 'vol',   f: 1000, label: 'l' },
+    pcs: { dim: 'count', f: 1,    label: 'pcs' }
+  };
+  var BASE = { mass: 'g', vol: 'ml', count: 'pcs' };
+
+  function isNum(x) { return typeof x === 'number' && isFinite(x); }
+  // Parse user input: numbers, "1,234.5", "1 234,5". '' / null → null; anything else unparsable → NaN.
+  function num(x) {
+    if (x === null || x === undefined) return null;
+    if (typeof x === 'number') return isFinite(x) ? x : NaN;
+    var s = String(x).replace(/[\s ₽%]/g, '');
+    if (s === '') return null;
+    if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
+    else s = s.replace(',', '.');
+    if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)) return NaN;
+    return Number(s);
+  }
+  function err(code, msg) { return { code: code, msg: msg }; }
+  function r2(x) { return Math.round(x * 100) / 100; }
+
+  /* ---------- units ---------- */
+  function baseUnitOf(unit) { var u = UNITS[unit]; return u ? BASE[u.dim] : null; }
+  function toGrams(qty, unit, ing) {
+    var u = UNITS[unit]; if (!u || !isNum(qty)) return null;
+    var base = qty * u.f; ing = ing || {};
+    if (u.dim === 'mass') return base;
+    if (u.dim === 'vol') { var d = num(ing.densityGPerMl); return isNum(d) && d > 0 ? base * d : null; }
+    var gpu = num(ing.gramsPerUnit); return isNum(gpu) && gpu > 0 ? base * gpu : null;
+  }
+  function hint(a) {
+    if (a === 'vol') return 'A density (g/ml) is needed to convert between volume and weight. Add it on the ingredient card.';
+    return 'A weight per piece (g) is needed to convert between pieces and weight. Add it on the ingredient card.';
+  }
+  function convertToBase(qty, unit, ing) {
+    var from = UNITS[unit], target = UNITS[ing && ing.purchaseUnit];
+    if (!from) return { ok: false, error: err('unit_unknown', 'Unknown unit: ' + unit) };
+    if (!target) return { ok: false, error: err('unit_unknown', 'The item has no purchase unit') };
+    if (from.dim === target.dim) return { ok: true, value: qty * from.f, unit: BASE[target.dim] };
+    var grams = toGrams(qty, unit, ing);
+    if (grams === null) return { ok: false, error: err('no_conversion', hint(from.dim === 'mass' ? target.dim : from.dim)) };
+    if (target.dim === 'mass') return { ok: true, value: grams, unit: 'g' };
+    if (target.dim === 'vol') {
+      var d = num(ing.densityGPerMl);
+      if (!(isNum(d) && d > 0)) return { ok: false, error: err('no_conversion', hint('vol')) };
+      return { ok: true, value: grams / d, unit: 'ml' };
+    }
+    var gpu = num(ing.gramsPerUnit);
+    if (!(isNum(gpu) && gpu > 0)) return { ok: false, error: err('no_conversion', hint('count')) };
+    return { ok: true, value: grams / gpu, unit: 'pcs' };
+  }
+
+  /* ---------- ingredients & packaging items ---------- */
+  function purchaseOf(ing, usePrevious) {
+    if (usePrevious) { var h = (ing && ing.history) || []; if (h.length >= 2) return h[h.length - 2]; }
+    return ing;
+  }
+  // Cost per base unit (g, ml or piece). Packaging is bought in units: total cost ÷ units purchased.
+  function ingredientCost(ing, opts) {
+    opts = opts || {};
+    var p = purchaseOf(ing, opts.usePrevious) || {};
+    var errors = [];
+    var qty = num(p.purchaseQty), price = num(p.purchasePrice), u = UNITS[p.purchaseUnit];
+    var pack = ing && ing.kind === 'packaging';
+    if (!u) errors.push(err('unit_missing', 'No purchase unit'));
+    if (qty === null) errors.push(err('qty_missing', pack ? 'Units purchased is missing' : 'Purchased quantity is missing'));
+    else if (!isNum(qty) || qty <= 0) errors.push(err('qty_invalid', pack ? 'Units purchased must be more than zero' : 'Purchased quantity must be more than zero'));
+    if (price === null) errors.push(err('price_missing', pack ? 'Total cost is missing' : 'Purchase price is missing'));
+    else if (!isNum(price) || price < 0) errors.push(err('price_invalid', 'Price cannot be negative'));
+    var w = num(ing && ing.wastagePct); if (w === null) w = 0;
+    if (!isNum(w) || w < 0 || w >= 100) errors.push(err('wastage_invalid', 'Wastage must be between 0 and 99.99 %'));
+    if (errors.length) return { ok: false, errors: errors };
+    var baseQty = qty * u.f, cpb = price / baseQty;
+    return { ok: true, errors: [], baseUnit: BASE[u.dim], baseQty: baseQty, costPerBase: cpb, wastage: w / 100, effectiveCostPerBase: cpb / (1 - w / 100) };
+  }
+  function priceChange(ing) {
+    var h = (ing && ing.history) || [];
+    if (h.length < 2) return null;
+    var a = ingredientCost(h[h.length - 2]), b = ingredientCost(h[h.length - 1]);
+    if (!a.ok || !b.ok || a.baseUnit !== b.baseUnit || a.costPerBase === 0) return null;
+    return { from: a.costPerBase, to: b.costPerBase, change: b.costPerBase / a.costPerBase - 1, date: h[h.length - 1].date || null, prevDate: h[h.length - 2].date || null };
+  }
+
+  /* ---------- recipes ---------- */
+  var COST_CATS = [
+    { id: 'labels', label: 'Labels & stickers' }, { id: 'labour', label: 'Labour' },
+    { id: 'electricity', label: 'Electricity' }, { id: 'gas', label: 'Gas' }, { id: 'water', label: 'Water' },
+    { id: 'consumables', label: 'Production consumables' }, { id: 'equipment', label: 'Equipment allocation' },
+    { id: 'other', label: 'Other direct costs' }, { id: 'overhead', label: 'Allocated overhead' }
+  ];
+  function costCatLabel(id) { for (var i = 0; i < COST_CATS.length; i++) if (COST_CATS[i].id === id) return COST_CATS[i].label; return id; }
+
+  /* ctx: { ingredients: {id: item}, recipes: {id: recipe}, usePrevious?, priceFactor?, _stack? }
+   * ctx.ingredients holds ingredients and packaging items together (packaging has kind:'packaging'). */
+  function calcRecipe(recipe, ctx) {
+    ctx = ctx || {};
+    var ings = ctx.ingredients || {}, recs = ctx.recipes || {};
+    var stack = (ctx._stack || []).concat([recipe.id]);
+    var factor = isNum(ctx.priceFactor) ? ctx.priceFactor : 1;
+    var errors = [], warnings = [], lines = [], packLines = [];
+    var foodCost = 0, rawWeight = 0, unknownWeight = 0;
+
+    (recipe.lines || []).forEach(function (ln, idx) {
+      var o = { idx: idx, id: ln.id, kind: ln.kind || 'ingredient', refId: ln.refId, qty: num(ln.qty), unit: ln.unit, ok: false, cost: null, weightG: null, errors: [] };
+      lines.push(o);
+      if (o.kind === 'recipe') { var s0 = recs[ln.refId]; o.name = s0 ? s0.name : '(deleted recipe)'; o.category = 'Own preparations'; }
+      else { var i0 = ings[ln.refId]; o.name = i0 ? i0.name : '(deleted ingredient)'; o.category = i0 ? i0.category : ''; }
+      if (o.qty === null) { o.errors.push(err('line_qty_missing', 'Quantity missing')); return; }
+      if (!isNum(o.qty) || o.qty < 0) { o.errors.push(err('line_qty_invalid', 'Quantity must be a number, zero or more')); return; }
+      if (o.kind === 'recipe') {
+        var sub = recs[ln.refId];
+        if (!sub) { o.errors.push(err('ref_missing', 'Sub-recipe not found')); return; }
+        if (stack.indexOf(sub.id) >= 0) { o.errors.push(err('cycle', 'Recipe refers to itself')); return; }
+        var u = UNITS[ln.unit];
+        if (!u || u.dim !== 'mass') { o.errors.push(err('unit_mass', 'Enter a sub-recipe in g or kg')); return; }
+        var sc = calcRecipe(sub, { ingredients: ings, recipes: recs, usePrevious: ctx.usePrevious, priceFactor: ctx.priceFactor, _stack: stack });
+        if (!isNum(sc.subCostPerGram)) { o.errors.push(err('sub_incomplete', 'Sub-recipe cost not available: ' + ((sc.errors[0] && sc.errors[0].msg) || 'missing data'))); return; }
+        o.weightG = o.qty * u.f; o.unitCost = sc.subCostPerGram; o.cost = o.weightG * sc.subCostPerGram; o.ok = true;
+        foodCost += o.cost; rawWeight += o.weightG; return;
+      }
+      var ing = ings[ln.refId];
+      if (!ing) { o.errors.push(err('ref_missing', 'Ingredient not found')); return; }
+      var ic = ingredientCost(ing, { usePrevious: ctx.usePrevious });
+      if (!ic.ok) { o.errors = ic.errors.map(function (e) { return err(e.code, ing.name + ': ' + e.msg); }); return; }
+      var cv = convertToBase(o.qty, ln.unit, ing);
+      if (!cv.ok) { o.errors.push(cv.error); return; }
+      o.baseQty = cv.value; o.baseUnit = cv.unit; o.unitCost = ic.effectiveCostPerBase * factor; o.cost = cv.value * o.unitCost; o.ok = true;
+      foodCost += o.cost;
+      o.weightG = toGrams(o.qty, ln.unit, ing);
+      if (o.weightG === null) unknownWeight++; else rawWeight += o.weightG;
+    });
+
+    var lineErr = lines.filter(function (l) { return !l.ok; });
+    if (!lines.length) errors.push(err('no_lines', 'The recipe has no ingredients'));
+    if (lineErr.length) errors.push(err('line_errors', lineErr.length + ' ingredient line(s) cannot be costed: ' + lineErr.map(function (l) { return (l.name || 'line ' + (l.idx + 1)) + ' (' + l.errors[0].msg + ')'; }).join('; ')));
+    if (unknownWeight) warnings.push(err('weight_unknown', unknownWeight + ' line(s) in pieces or ml have no known weight and are left out of the raw weight. Add a weight per piece or a density.'));
+
+    var finished = num(recipe.finishedWeight), portionW = num(recipe.portionWeight), portionsIn = num(recipe.portions);
+    if (finished === null) errors.push(err('finished_missing', 'Finished batch weight is missing: the cost per gram of finished product cannot be worked out without it'));
+    else if (!isNum(finished) || finished <= 0) { errors.push(err('finished_invalid', 'Finished batch weight must be more than zero')); finished = null; }
+    if (portionW === null) warnings.push(err('portion_missing', 'Item (selling) weight is missing: prices per item are not calculated'));
+    else if (!isNum(portionW) || portionW <= 0) { errors.push(err('portion_invalid', 'Item weight must be more than zero')); portionW = null; }
+    if (portionsIn !== null && (!isNum(portionsIn) || portionsIn <= 0)) { errors.push(err('portions_invalid', 'Number of items must be more than zero')); portionsIn = null; }
+    var items = isNum(portionsIn) ? portionsIn : (isNum(finished) && isNum(portionW) ? finished / portionW : null);
+    if (isNum(portionsIn) && isNum(finished) && isNum(portionW)) {
+      var implied = portionsIn * portionW;
+      if (Math.abs(implied - finished) > Math.max(1, finished * 0.02)) warnings.push(err('portions_mismatch', 'Items × item weight = ' + r2(implied) + ' g but the finished batch is ' + r2(finished) + ' g. Item cost uses the item weight.'));
+    }
+    if (isNum(finished) && isNum(portionW) && portionW > finished) warnings.push(err('portion_gt_batch', 'The item weight (' + r2(portionW) + ' g) is more than the whole finished batch (' + r2(finished) + ' g). Check both weights.'));
+    if (isNum(finished) && rawWeight > 0 && finished > rawWeight * 1.5) warnings.push(err('yield_high', 'Finished weight is ' + r2(finished / rawWeight) + '× the raw weight. Check it (water or stock missing from the recipe?)'));
+    if (recipe.yieldAssumed) warnings.push(err('yield_assumed', 'Finished batch weight was copied from the spreadsheet as the sum of raw ingredients. Weigh a finished batch and enter the real weight.'));
+
+    // Packaging: units used per item sold
+    var packPerItem = 0, packErr = 0;
+    (recipe.packaging || []).forEach(function (pl, idx) {
+      var o = { idx: idx, id: pl.id, refId: pl.refId, units: num(pl.unitsPerItem), ok: false, errors: [] };
+      packLines.push(o);
+      var it = ings[pl.refId];
+      o.name = it ? it.name : '(deleted packaging)';
+      if (!it) { o.errors.push(err('ref_missing', 'Packaging item not found')); packErr++; return; }
+      if (o.units === null) { o.errors.push(err('units_missing', 'Units per item missing')); packErr++; return; }
+      if (!isNum(o.units) || o.units < 0) { o.errors.push(err('units_invalid', 'Units per item must be zero or more')); packErr++; return; }
+      var ic = ingredientCost(it, { usePrevious: ctx.usePrevious });
+      if (!ic.ok) { o.errors = ic.errors.map(function (e) { return err(e.code, it.name + ': ' + e.msg); }); packErr++; return; }
+      if (ic.baseUnit !== 'pcs') { o.errors.push(err('pack_unit', it.name + ' is not bought in units')); packErr++; return; }
+      o.unitCost = ic.effectiveCostPerBase * factor; o.perItem = o.units * o.unitCost; o.ok = true;
+      packPerItem += o.perItem;
+    });
+    if (packErr) errors.push(err('pack_errors', packErr + ' packaging line(s) cannot be costed: ' + packLines.filter(function (p) { return !p.ok; }).map(function (p) { return p.name + ' (' + p.errors[0].msg + ')'; }).join('; ')));
+    if (packLines.length && !isNum(items)) errors.push(err('pack_items', 'Packaging is costed per item sold: enter the item weight or the number of items'));
+    packLines.forEach(function (p) { if (p.ok && isNum(items)) p.batch = p.perItem * items; });
+
+    // Other direct costs and overhead
+    var direct = 0, overhead = 0, extras = [];
+    (recipe.extraCosts || []).forEach(function (c) {
+      var o = { cat: c.cat, label: c.label || costCatLabel(c.cat), mode: c.mode, enabled: c.enabled !== false, amount: num(c.amount), total: null, error: null };
+      extras.push(o);
+      if (!o.enabled) return;
+      if (o.amount === null) { o.error = 'Amount missing'; return; }
+      if (!isNum(o.amount) || o.amount < 0) { o.error = 'Amount cannot be negative'; errors.push(err('extra_invalid', o.label + ': amount cannot be negative')); return; }
+      if (o.mode === 'portion') {
+        if (!isNum(items)) { o.error = 'Needs the number of items'; errors.push(err('extra_items', o.label + ': a per-item cost needs the number of items')); return; }
+        o.total = o.amount * items;
+      } else o.total = o.amount;
+      if (o.cat === 'overhead') overhead += o.total; else direct += o.total;
+    });
+
+    var linesOk = lines.length > 0 && !lineErr.length;
+    var complete = !errors.length;
+    var productCost = complete ? foodCost + direct + overhead : null;
+    var packBatch = complete ? (packLines.length ? packPerItem * items : 0) : null;
+    var cpg = complete ? productCost / finished : null;
+    var foodCpg = linesOk && isNum(finished) ? foodCost / finished : null;
+    return {
+      ok: complete, errors: errors, warnings: warnings, lines: lines, packLines: packLines, extras: extras,
+      ingredientCost: linesOk ? foodCost : null,
+      otherDirectCost: direct, overheadCost: overhead,
+      packagingPerItem: packErr ? null : packPerItem,
+      packagingBatch: packBatch,
+      productCost: productCost,
+      totalBatchCost: complete ? productCost + packBatch : null,
+      rawWeightG: rawWeight,
+      finishedWeightG: isNum(finished) ? finished : null,
+      yieldLossG: isNum(finished) && rawWeight > 0 ? rawWeight - finished : null,
+      yieldLossPct: isNum(finished) && rawWeight > 0 ? (rawWeight - finished) / rawWeight : null,
+      portionWeightG: isNum(portionW) ? portionW : null,
+      portions: items,
+      costPerGram: cpg,                        // product cost per finished gram (packaging excluded)
+      ingredientCostPerGram: foodCpg,
+      subCostPerGram: foodCpg,                 // what a parent recipe pays per gram of this one
+      portionCost: complete && isNum(portionW) ? cpg * portionW + packPerItem : null,           // full cost of one item sold
+      materialsPortionCost: isNum(foodCpg) && isNum(portionW) && !packErr ? foodCpg * portionW + packPerItem : null  // ingredients + packaging
+    };
+  }
+
+  /* ---------- pricing ---------- */
+  function marginToMarkup(m) { return isNum(m) && m < 1 ? m / (1 - m) : null; }
+  function markupToMargin(k) { return isNum(k) && k > -1 ? k / (1 + k) : null; }
+  function validatePct(method, v) {
+    var errors = [], warnings = [];
+    if (v === null || v === undefined || v === '') errors.push(err('pct_missing', method === 'margin' ? 'Enter the desired gross margin' : 'Enter the desired markup'));
+    else if (!isNum(v)) errors.push(err('pct_invalid', 'The percentage must be a number'));
+    else if (v < 0) errors.push(err('pct_negative', 'A negative ' + method + ' means selling below cost'));
+    else if (method === 'margin' && v >= 1) errors.push(err('margin_100', 'Gross margin must be below 100 %. At 100 % or more no selling price exists.'));
+    else if (method === 'margin' && v > 0.9) warnings.push(err('margin_high', 'A margin above 90 % means a price ' + r2(1 / (1 - v)) + '× the cost. Check that this is realistic.'));
+    else if (method === 'markup' && v > 10) warnings.push(err('markup_high', 'Markup above 1,000 %: check the input'));
+    if (isNum(v) && v === 0) warnings.push(err('pct_zero', 'At 0 % the price equals the cost: no gross profit'));
+    return { errors: errors, warnings: warnings };
+  }
+  function priceFromCost(cost, method, pct) {
+    var v = validatePct(method, pct), errors = v.errors.slice();
+    if (cost === null || cost === undefined) errors.unshift(err('cost_missing', 'Cost has not been calculated'));
+    else if (!isNum(cost)) errors.unshift(err('cost_invalid', 'Cost is not a number'));
+    else if (cost < 0) errors.unshift(err('cost_negative', 'Cost cannot be negative'));
+    else if (cost === 0) errors.unshift(err('cost_zero', 'Cost is zero, so no price can be derived from it. Check the ingredient prices.'));
+    if (errors.length) return { ok: false, errors: errors, warnings: v.warnings };
+    var margin = method === 'margin' ? pct : markupToMargin(pct), markup = method === 'markup' ? pct : marginToMarkup(pct);
+    var price = method === 'margin' ? cost / (1 - pct) : cost * (1 + pct);
+    return { ok: true, errors: [], warnings: v.warnings, price: price, grossProfit: price - cost, margin: margin, markup: markup };
+  }
+  function analyzePrice(cost, price) {
+    if (!isNum(cost) || !isNum(price)) return null;
+    return { grossProfit: price - cost, margin: price !== 0 ? (price - cost) / price : null, markup: cost !== 0 ? (price - cost) / cost : null };
+  }
+  function roundPrice(price, rule) {
+    if (!isNum(price)) return null;
+    if (!rule || rule.mode === 'none') return price;
+    var step = num(rule.step); if (!isNum(step) || step <= 0) return price;
+    var r = Number((price / step).toFixed(9));
+    var n = rule.dir === 'up' ? Math.ceil(r) : rule.dir === 'down' ? Math.floor(r) : Math.round(r);
+    var dec = (String(step).split('.')[1] || '').length;
+    return Number((n * step).toFixed(Math.min(dec, 6)));
+  }
+  /* pricing: { method, value, basis: 'full'|'materials', rounding, currentPrice } */
+  function priceRecipe(calc, pricing) {
+    pricing = pricing || {};
+    var method = pricing.method === 'markup' ? 'markup' : 'margin';
+    var mat = pricing.basis === 'materials' || pricing.basis === 'ingredients';
+    var out = { method: method, basis: mat ? 'materials' : 'full', errors: [], warnings: [] };
+    out.costPortion = mat ? calc.materialsPortionCost : calc.portionCost;
+    out.costPerGram = mat ? calc.ingredientCostPerGram : calc.costPerGram;
+    out.costBatch = isNum(out.costPortion) && isNum(calc.portions) ? out.costPortion * calc.portions : (mat ? calc.ingredientCost : calc.totalBatchCost);
+    if (!isNum(calc.portionWeightG)) {
+      var pg = priceFromCost(out.costPerGram, method, pricing.value);
+      out.warnings = pg.warnings.concat([err('no_portion', 'Without an item weight there is no item price, rounding or packaging. Showing the price per gram of product only.')]);
+      if (!pg.ok) { out.ok = false; out.errors = pg.errors; return out; }
+      out.ok = true; out.targetMargin = pg.margin; out.targetMarkup = pg.markup;
+      out.exactPerGram = out.finalPerGram = pg.price; out.gpPerGram = pg.grossProfit;
+      out.actualMargin = pg.margin; out.actualMarkup = pg.markup;
+      return out;
+    }
+    var p = priceFromCost(out.costPortion, method, pricing.value);
+    out.warnings = p.warnings.slice();
+    if (!p.ok) { out.ok = false; out.errors = p.errors; return out; }
+    out.ok = true; out.targetMargin = p.margin; out.targetMarkup = p.markup;
+    out.exactPortion = p.price;
+    out.finalPortion = roundPrice(p.price, pricing.rounding);
+    out.exactPerGram = out.exactPortion / calc.portionWeightG;
+    out.finalPerGram = out.finalPortion / calc.portionWeightG;
+    out.gpPortion = out.finalPortion - out.costPortion;
+    out.gpPerGram = out.gpPortion / calc.portionWeightG;
+    out.portions = calc.portions;
+    out.exactBatch = isNum(calc.portions) ? out.exactPortion * calc.portions : null;
+    out.revenueBatch = isNum(calc.portions) ? out.finalPortion * calc.portions : null;
+    out.gpBatch = isNum(calc.portions) ? out.gpPortion * calc.portions : null;
+    var a = analyzePrice(out.costPortion, out.finalPortion);
+    out.actualMargin = a.margin; out.actualMarkup = a.markup;
+    if (out.finalPortion < out.costPortion) out.warnings.push(err('rounded_below_cost', 'After rounding the price is below the item cost'));
+    var cur = num(pricing.currentPrice);
+    if (isNum(cur) && cur > 0) { var c = analyzePrice(out.costPortion, cur); out.current = { price: cur, grossProfit: c.grossProfit, margin: c.margin, markup: c.markup }; }
+    return out;
+  }
+  function scenarioTable(cost, margins) {
+    return margins.map(function (m) { var p = priceFromCost(cost, 'margin', m); return { margin: m, markup: marginToMarkup(m), price: p.ok ? p.price : null, grossProfit: p.ok ? p.grossProfit : null }; });
+  }
+
+  /* ---------- analysis ---------- */
+  function sensitivity(recipe, ctx, pct, pricePortion) {
+    var base = calcRecipe(recipe, ctx), c2 = calcRecipe(recipe, Object.assign({}, ctx, { priceFactor: 1 + pct }));
+    if (!base.ok || !c2.ok) return null;
+    var r = { baseBatch: base.totalBatchCost, newBatch: c2.totalBatchCost, deltaBatch: c2.totalBatchCost - base.totalBatchCost, basePortion: base.portionCost, newPortion: c2.portionCost };
+    if (isNum(pricePortion) && isNum(base.portionCost)) {
+      r.baseMargin = analyzePrice(base.portionCost, pricePortion).margin; r.newMargin = analyzePrice(c2.portionCost, pricePortion).margin;
+      r.baseGP = pricePortion - base.portionCost; r.newGP = pricePortion - c2.portionCost;
+    }
+    return r;
+  }
+  function costDrivers(calc) {
+    var items = calc.lines.filter(function (l) { return l.ok && l.cost > 0; }).map(function (l) { return { name: l.name, cost: l.cost }; });
+    calc.packLines.forEach(function (p) { if (p.ok && isNum(p.batch) && p.batch > 0) items.push({ name: p.name, cost: p.batch, packaging: true }); });
+    calc.extras.forEach(function (e) { if (e.enabled && isNum(e.total) && e.total > 0) items.push({ name: e.label, cost: e.total, extra: true }); });
+    var tot = items.reduce(function (s, i) { return s + i.cost; }, 0);
+    items.forEach(function (i) { i.share = tot ? i.cost / tot : 0; });
+    return items.sort(function (a, b) { return b.cost - a.cost; });
+  }
+  function assess(calc, pr, opts) {
+    opts = opts || {};
+    var fmt = opts.fmt || function (x) { return '₽' + r2(x); }, pct = opts.pct || function (x) { return r2(x * 100) + ' %'; };
+    var tol = isNum(opts.tolerance) ? opts.tolerance : 0.02, pts = [];
+    if (!calc.ok) return { level: 'incomplete', title: 'Costing incomplete', points: calc.errors.map(function (e) { return e.msg; }) };
+    if (!pr.ok) return { level: 'incomplete', title: 'No price calculated', points: pr.errors.map(function (e) { return e.msg; }) };
+    if (!isNum(pr.costPortion)) return { level: 'incomplete', title: 'No item weight', points: ['Enter the item weight to price an item. Product cost per gram: ' + fmt(calc.costPerGram) + '.'] };
+    var target = pr.targetMargin, level = 'ok', title;
+    pts.push('One item costs ' + fmt(pr.costPortion) + ' to produce' + (calc.packagingPerItem ? ' (including ' + fmt(calc.packagingPerItem) + ' packaging)' : '') + '. That is the lowest price that avoids a loss on production.');
+    if (pr.current) {
+      var c = pr.current;
+      if (c.price < pr.costPortion) { level = 'loss'; title = 'Current price is below cost'; pts.push('The item sells for ' + fmt(c.price) + ', which is ' + fmt(pr.costPortion - c.price) + ' below cost. Every item sold makes a gross loss.'); }
+      else if (c.margin < target - tol) { level = 'below'; title = 'Margin below target'; pts.push('The current price ' + fmt(c.price) + ' gives a ' + pct(c.margin) + ' margin against a ' + pct(target) + ' target. Reaching the target needs ' + fmt(pr.exactPortion) + ' (rounded: ' + fmt(pr.finalPortion) + ').'); }
+      else if (c.margin > target + 0.1) { level = 'high'; title = 'Margin well above target'; pts.push('The current price ' + fmt(c.price) + ' gives a ' + pct(c.margin) + ' margin, ' + r2((c.margin - target) * 100) + ' points above target. Profitable; check it is not holding back sales.'); }
+      else { title = 'Price meets the target'; pts.push('The current price ' + fmt(c.price) + ' gives a ' + pct(c.margin) + ' margin (target ' + pct(target) + ') and ' + fmt(c.grossProfit) + ' gross profit per item.'); }
+    } else {
+      title = 'Recommended price ' + fmt(pr.finalPortion);
+      pts.push('No current selling price is recorded. At ' + fmt(pr.finalPortion) + ' the margin is ' + pct(pr.actualMargin) + ' and gross profit ' + fmt(pr.gpPortion) + ' per item.');
+    }
+    var d = opts.drivers || costDrivers(calc);
+    if (d.length) pts.push('Largest cost: ' + d[0].name + ', ' + pct(d[0].share) + ' of the batch cost.');
+    if (opts.sens && isNum(opts.sens.newMargin)) pts.push('If ingredient and packaging prices rise 10 %, the item cost becomes ' + fmt(opts.sens.newPortion) + ' and the margin at the same price falls from ' + pct(opts.sens.baseMargin) + ' to ' + pct(opts.sens.newMargin) + '.');
+    pts.push('This is gross profit (sales minus production cost), not net profit: rent, delivery, taxes and other business costs are not included.');
+    return { level: level, title: title, points: pts };
+  }
+
+  /* ---------- sales log ---------- */
+  function saleFigures(s) {
+    var w = num(s.weightG), cpg = num(s.costPerGram), p = num(s.price), pk = num(s.packagingCost);
+    if (!isNum(w) || !isNum(cpg) || !isNum(p)) return { ok: false };
+    var cost = w * cpg + (isNum(pk) ? pk : 0), a = analyzePrice(cost, p);
+    return { ok: true, cost: cost, revenue: p, grossProfit: a.grossProfit, margin: a.margin, markup: a.markup };
+  }
+  function aggregateSales(list, keyFn) {
+    var g = {};
+    list.forEach(function (s) {
+      var f = saleFigures(s); if (!f.ok) return;
+      var k = keyFn(s), o = g[k] || (g[k] = { key: k, weightG: 0, cost: 0, revenue: 0, grossProfit: 0, count: 0 });
+      o.weightG += num(s.weightG); o.cost += f.cost; o.revenue += f.revenue; o.grossProfit += f.grossProfit; o.count++;
+    });
+    return Object.keys(g).sort().map(function (k) { var o = g[k]; o.margin = o.revenue ? o.grossProfit / o.revenue : null; o.markup = o.cost ? o.grossProfit / o.cost : null; return o; });
+  }
+
+  return {
+    UNITS: UNITS, COST_CATS: COST_CATS, num: num, isNum: isNum, baseUnitOf: baseUnitOf, toGrams: toGrams, convertToBase: convertToBase,
+    ingredientCost: ingredientCost, priceChange: priceChange, costCatLabel: costCatLabel, calcRecipe: calcRecipe,
+    marginToMarkup: marginToMarkup, markupToMargin: markupToMargin, validatePct: validatePct, priceFromCost: priceFromCost,
+    analyzePrice: analyzePrice, roundPrice: roundPrice, priceRecipe: priceRecipe, scenarioTable: scenarioTable,
+    sensitivity: sensitivity, costDrivers: costDrivers, assess: assess, saleFigures: saleFigures, aggregateSales: aggregateSales
+  };
+});
+</script>
+<script>/* ЛАДНО — automated calculation tests. Runs in Node (node run-tests.js) and inside the app (Settings → Self-test).
+ * Expected values are worked out independently by hand or taken from the owner's spreadsheet. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.LadnoTests = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return function run(E) {
+    var out = [];
+    function close(a, b, tol) { return typeof a === 'number' && Math.abs(a - b) <= (tol || 1e-9) * Math.max(1, Math.abs(b)); }
+    function t(name, actual, expected, tol) {
+      var pass = expected === null ? actual === null : typeof expected === 'number' ? close(actual, expected, tol) : actual === expected;
+      out.push({ name: name, pass: pass, expected: expected, actual: actual });
+    }
+    function ing(id, qty, unit, price, extra) { var o = { id: id, name: id, category: 'Other', purchaseQty: qty, purchaseUnit: unit, purchasePrice: price }; for (var k in extra || {}) o[k] = extra[k]; return o; }
+    function L(refId, qty, unit, kind) { return { id: refId + qty, kind: kind || 'ingredient', refId: refId, qty: qty, unit: unit || 'g' }; }
+
+    function pack(id, units, total) { return { id: id, name: id, kind: 'packaging', category: 'Packaging', purchaseQty: units, purchaseUnit: 'pcs', purchasePrice: total }; }
+    function P(refId, n) { return { id: 'p' + refId, refId: refId, unitsPerItem: n }; }
+
+    // 1. Ingredient cost
+    var almond = ing('almond', 1000, 'g', 850);
+    t('Cost per gram: ₽850 / 1000 g = 0.85', E.ingredientCost(almond).costPerBase, 0.85);
+    t('kg → g: 1 kg for ₽850 = ₽0.85/g', E.ingredientCost(ing('a', 1, 'kg', 850)).costPerBase, 0.85);
+    t('l → ml: 1.5 l for ₽120 = ₽0.08/ml', E.ingredientCost(ing('m', 1.5, 'l', 120)).costPerBase, 0.08);
+    t('Pieces: 10 eggs for ₽109 = ₽10.90 each', E.ingredientCost(ing('e', 10, 'pcs', 109)).costPerBase, 10.9);
+    t('20 % wastage: ₽100/kg → ₽0.125 per usable gram', E.ingredientCost(ing('w', 1000, 'g', 100, { wastagePct: 20 })).effectiveCostPerBase, 0.125);
+    t('Missing purchase price → error', E.ingredientCost(ing('x', 1000, 'g', '')).ok, false);
+    t('Zero purchased quantity → error', E.ingredientCost(ing('x', 0, 'g', 100)).ok, false);
+    t('Negative price → error', E.ingredientCost(ing('x', 100, 'g', -5)).ok, false);
+    t('100 % wastage → error', E.ingredientCost(ing('x', 100, 'g', 5, { wastagePct: 100 })).ok, false);
+    t('Input "1 234,5" reads as 1234.5', E.num('1 234,5'), 1234.5);
+    t('Input "1,234.5" reads as 1234.5', E.num('1,234.5'), 1234.5);
+    t('Input "abc" is not a number', isNaN(E.num('abc')), true);
+
+    // 2. Unit conversion
+    t('ml → g with density 1.03', E.convertToBase(100, 'ml', ing('milk', 1000, 'g', 100, { densityGPerMl: 1.03 })).value, 103);
+    t('ml → g without density → refused', E.convertToBase(100, 'ml', ing('milk', 1000, 'g', 100)).ok, false);
+    t('pcs → g with 55 g per piece', E.convertToBase(2, 'pcs', ing('egg', 600, 'g', 120, { gramsPerUnit: 55 })).value, 110);
+    t('g → pcs with 55 g per piece', E.convertToBase(110, 'g', ing('egg', 10, 'pcs', 109, { gramsPerUnit: 55 })).value, 2);
+    t('kg in recipe, bought in g', E.convertToBase(0.3, 'kg', ing('f', 1000, 'g', 100)).value, 300);
+
+    // 3. Recipe total (spec example: flour 30 + butter 50 + sugar 18 = 98)
+    var ings = {
+      flour: ing('flour', 1000, 'g', 100), butter: ing('butter', 500, 'g', 250), sugar: ing('sugar', 1000, 'g', 120),
+      almond: almond, egg: ing('egg', 10, 'pcs', 109, { gramsPerUnit: 55 }),
+      box: pack('box', 50, 228), jar: pack('jar', 20, 300), lid: pack('lid', 100, 200), caps: pack('caps', 100, 150),
+      foil: ing('foil', 1000, 'g', 500)
+    };
+    var r1 = { id: 'r1', lines: [L('flour', 300), L('butter', 100), L('sugar', 150)], finishedWeight: 500, portionWeight: 100, portions: 5 };
+    var c1 = E.calcRecipe(r1, { ingredients: ings });
+    t('Almond flour 150 g × 0.85 = ₽127.50', E.calcRecipe({ id: 'a', lines: [L('almond', 150)], finishedWeight: 150 }, { ingredients: ings }).ingredientCost, 127.5);
+    t('Flour 30 + butter 50 + sugar 18 = ₽98', c1.ingredientCost, 98);
+    t('Raw weight 550 g', c1.rawWeightG, 550);
+    t('Cost per finished gram: 98 / 500 = 0.196', c1.costPerGram, 0.196);
+    t('100 g item = ₽19.60', c1.portionCost, 19.6);
+    t('Cooking loss 50 g (9.09 %)', c1.yieldLossPct, 50 / 550);
+    t('No packaging → packaging cost 0, not missing', c1.packagingBatch, 0);
+
+    // 4. Packaging: total cost ÷ units bought × units used per item sold
+    t('Box: ₽228 for 50 units = ₽4.56 each', E.ingredientCost(ings.box).costPerBase, 4.56);
+    var r2 = Object.assign({}, r1, { id: 'r2', lines: r1.lines.concat([L('egg', 2, 'pcs')]), packaging: [P('box', 1)], extraCosts: [
+      { cat: 'labour', mode: 'batch', amount: 150 }, { cat: 'labels', mode: 'portion', amount: 3 },
+      { cat: 'overhead', mode: 'batch', amount: 40 }, { cat: 'gas', mode: 'batch', amount: 999, enabled: false }] });
+    var c2 = E.calcRecipe(r2, { ingredients: ings });
+    t('Ingredients with eggs: 98 + 21.8 = 119.8', c2.ingredientCost, 119.8);
+    t('Other direct: labour 150 + labels 5 × 3 = 165', c2.otherDirectCost, 165);
+    t('Overhead kept separate: 40', c2.overheadCost, 40);
+    t('Product cost (no packaging): 324.8', c2.productCost, 324.8);
+    t('Packaging per item: 1 box = 4.56', c2.packagingPerItem, 4.56);
+    t('Packaging for the batch: 5 items × 4.56 = 22.8', c2.packagingBatch, 22.8);
+    t('Gas switched off is ignored; batch total 347.6', c2.totalBatchCost, 347.6);
+    t('Eggs counted in raw weight via weight per piece: 550 + 110', c2.rawWeightG, 660);
+    t('Item cost = 324.8 / 500 × 100 + 4.56 = 69.52', c2.portionCost, 69.52);
+    t('Packaging does not change product cost per gram', c2.costPerGram, 324.8 / 500);
+    var c4 = E.calcRecipe(Object.assign({}, r1, { packaging: [P('jar', 1), P('lid', 1), P('caps', 3)] }), { ingredients: ings });
+    t('Jar 15 + lid 2 + 3 capsules × 1.5 = 21.5 per item', c4.packagingPerItem, 21.5);
+    t('… item cost 19.6 + 21.5 = 41.1', c4.portionCost, 41.1);
+    t('… batch 98 + 5 × 21.5 = 205.5', c4.totalBatchCost, 205.5);
+    t('Packaging without item count → incomplete', E.calcRecipe({ id: 'x', lines: [L('flour', 100)], finishedWeight: 90, packaging: [P('box', 1)] }, { ingredients: ings }).ok, false);
+    t('Packaging line without units → incomplete', E.calcRecipe(Object.assign({}, r1, { packaging: [P('box', '')] }), { ingredients: ings }).ok, false);
+    t('Packaging bought by weight → refused', E.calcRecipe(Object.assign({}, r1, { packaging: [P('foil', 1)] }), { ingredients: ings }).ok, false);
+    t('Packaging with missing total cost → incomplete', E.calcRecipe(Object.assign({}, r1, { packaging: [P('nb', 1)] }), { ingredients: Object.assign({}, ings, { nb: pack('nb', 10, '') }) }).ok, false);
+    t('Items derived from weights: 500 / 100 = 5', E.calcRecipe({ id: 'd', lines: [L('flour', 500)], finishedWeight: 500, portionWeight: 100, packaging: [P('box', 2)] }, { ingredients: ings }).packagingBatch, 45.6);
+
+    t('Item heavier than the batch → warning', E.calcRecipe({ id: 'w', lines: [L('flour', 100)], finishedWeight: 100, portionWeight: 200 }, { ingredients: ings }).warnings.some(function (w) { return w.code === 'portion_gt_batch'; }), true);
+
+    // 5. Missing data → warnings, not zeros
+    var c3 = E.calcRecipe({ id: 'r3', lines: [L('flour', 100)], portionWeight: 50 }, { ingredients: ings });
+    t('No finished batch weight → incomplete', c3.ok, false);
+    t('… and cost per gram is not shown as 0', c3.costPerGram, null);
+    t('Empty recipe → error', E.calcRecipe({ id: 'e', lines: [], finishedWeight: 100 }, { ingredients: ings }).ok, false);
+    t('Deleted ingredient → line error', E.calcRecipe({ id: 'e', lines: [L('ghost', 1)], finishedWeight: 100 }, { ingredients: ings }).ok, false);
+
+    // 6. Price change flows into recipes
+    var ings2 = Object.assign({}, ings, { butter: ing('butter', 500, 'g', 300) });
+    t('Butter up to ₽300 → recipe ₽108', E.calcRecipe(r1, { ingredients: ings2 }).ingredientCost, 108);
+    var bH = ing('butter', 500, 'g', 300, { history: [{ purchaseQty: 500, purchaseUnit: 'g', purchasePrice: 250 }, { purchaseQty: 500, purchaseUnit: 'g', purchasePrice: 300 }] });
+    t('Butter price change +20 %', E.priceChange(bH).change, 0.2);
+    t('Costing at the previous price = ₽98', E.calcRecipe(r1, { ingredients: Object.assign({}, ings, { butter: bH }), usePrevious: true }).ingredientCost, 98);
+
+    // 7. Margin pricing (spec: cost 100, 40 %)
+    var p = E.priceFromCost(100, 'margin', 0.4);
+    t('40 % margin: price 166.666…', p.price, 100 / 0.6);
+    t('40 % margin: gross profit 66.666…', p.grossProfit, 100 / 0.6 - 100);
+    t('40 % margin = 66.67 % markup', p.markup, 2 / 3);
+    t('Actual margin 40 %', E.analyzePrice(100, p.price).margin, 0.4);
+    // 8. Markup pricing (spec: cost 100, 50 %)
+    var q = E.priceFromCost(100, 'markup', 0.5);
+    t('50 % markup: price 150', q.price, 150);
+    t('50 % markup: gross profit 50', q.grossProfit, 50);
+    t('50 % markup = 33.33 % margin', q.margin, 1 / 3);
+    // 9. Conversion
+    t('75 % margin → 300 % markup', E.marginToMarkup(0.75), 3);
+    t('300 % markup → 75 % margin', E.markupToMargin(3), 0.75);
+    t('Round trip without loss (37 %)', E.markupToMargin(E.marginToMarkup(0.37)), 0.37);
+    // 10. Edge cases
+    t('Cost 0 → no price', E.priceFromCost(0, 'margin', 0.4).ok, false);
+    t('No cost → no price', E.priceFromCost(null, 'margin', 0.4).ok, false);
+    t('0 % margin → price = cost', E.priceFromCost(100, 'margin', 0).price, 100);
+    t('100 % margin → refused', E.priceFromCost(100, 'margin', 1).ok, false);
+    t('120 % margin → refused', E.priceFromCost(100, 'margin', 1.2).ok, false);
+    t('Negative margin → refused', E.priceFromCost(100, 'margin', -0.1).ok, false);
+    t('Margin "abc" → refused', E.priceFromCost(100, 'margin', NaN).ok, false);
+    t('2000 % markup → warning', E.priceFromCost(100, 'markup', 20).warnings.length > 0, true);
+    t('95 % margin → warning', E.priceFromCost(100, 'margin', 0.95).warnings.length > 0, true);
+
+    // 11. Rounding
+    t('No rounding: 166.666…', E.roundPrice(100 / 0.6, { mode: 'none' }), 100 / 0.6);
+    t('To ₽1: 167', E.roundPrice(100 / 0.6, { mode: 'step', step: 1 }), 167);
+    t('To ₽5: 165', E.roundPrice(100 / 0.6, { mode: 'step', step: 5 }), 165);
+    t('To ₽10: 170', E.roundPrice(100 / 0.6, { mode: 'step', step: 10 }), 170);
+    t('Up to ₽5: 170', E.roundPrice(100 / 0.6, { mode: 'step', step: 5, dir: 'up' }), 170);
+    t('Step ₽0.50: 166.5', E.roundPrice(166.6, { mode: 'step', step: 0.5 }), 166.5);
+    t('Step 9: 171', E.roundPrice(166.67, { mode: 'step', step: 9 }), 171);
+    t('Exactly 170 rounded up stays 170', E.roundPrice(170, { mode: 'step', step: 10, dir: 'up' }), 170);
+
+    // 12. Full recipe pricing, re-analysed after rounding
+    var pr = E.priceRecipe(c1, { method: 'margin', value: 0.4, rounding: { mode: 'step', step: 1 } });
+    t('Item: exact price 19.6 / 0.6 = 32.666…', pr.exactPortion, 19.6 / 0.6);
+    t('Item rounded to ₽1: 33', pr.finalPortion, 33);
+    t('Gross profit per item 33 − 19.6 = 13.4', pr.gpPortion, 13.4);
+    t('Actual margin after rounding 13.4 / 33', pr.actualMargin, 13.4 / 33);
+    t('Actual markup after rounding 13.4 / 19.6', pr.actualMarkup, 13.4 / 19.6);
+    t('Batch revenue 5 × 33 = 165', pr.revenueBatch, 165);
+    t('Batch gross profit 5 × 13.4 = 67', pr.gpBatch, 67);
+    t('Exact price per gram 0.196 / 0.6', pr.exactPerGram, 0.196 / 0.6);
+    var prm = E.priceRecipe(c1, { method: 'markup', value: 0.5, rounding: { mode: 'none' } });
+    t('50 % markup on a ₽19.60 item = 29.4', prm.finalPortion, 29.4);
+    var pri = E.priceRecipe(c2, { method: 'margin', value: 0.5, basis: 'materials', rounding: { mode: 'none' } });
+    t('Materials basis (ingredients + packaging): (23.96 + 4.56) / 0.5 = 57.04', pri.finalPortion, 57.04);
+    var prp = E.priceRecipe(c2, { method: 'margin', value: 0.5, rounding: { mode: 'none' } });
+    t('Full basis includes packaging: 69.52 / 0.5 = 139.04', prp.finalPortion, 139.04);
+    var prc = E.priceRecipe(c1, { method: 'margin', value: 0.4, rounding: { mode: 'none' }, currentPrice: 25 });
+    t('Current price ₽25: margin (25 − 19.6) / 25 = 21.6 %', prc.current.margin, 0.216);
+
+    // 13. Scenarios & sensitivity
+    var sc = E.scenarioTable(100, [0.3, 0.5, 0.6]);
+    t('Scenario 30 %: 142.857…', sc[0].price, 100 / 0.7);
+    t('Scenario 60 %: 250', sc[2].price, 250);
+    var sens = E.sensitivity(r1, { ingredients: ings }, 0.1, 33);
+    t('+10 % on ingredients: batch 107.8', sens.newBatch, 107.8);
+    t('+10 %: margin at ₽33 = (33 − 21.56) / 33', sens.newMargin, (33 - 21.56) / 33);
+    t('+10 % also applies to packaging: 347.6 → 324.8 + 11.98 + 25.08', E.sensitivity(r2, { ingredients: ings }, 0.1).newBatch, 324.8 + 11.98 + 25.08);
+
+    // 14. Sub-recipes and cycles
+    var recs = { sauce: { id: 'sauce', name: 'Sauce', lines: [L('butter', 100), L('sugar', 100)], finishedWeight: 160 } };
+    var lasagna = { id: 'las', lines: [L('sauce', 80, 'g', 'recipe'), L('flour', 100)], finishedWeight: 180 };
+    t('Sub-recipe: 80 g sauce = ₽31, + flour ₽10 = ₽41', E.calcRecipe(lasagna, { ingredients: ings, recipes: recs }).ingredientCost, 41);
+    recs.loop = { id: 'loop', lines: [L('loop', 10, 'g', 'recipe')], finishedWeight: 10 };
+    t('Recipe that uses itself → error, no hang', E.calcRecipe(recs.loop, { ingredients: ings, recipes: recs }).ok, false);
+
+    // 15. Very small and very large quantities, full precision
+    t('0.001 g saffron at ₽900/g', E.calcRecipe({ id: 's', lines: [L('saf', 0.001)], finishedWeight: 1 }, { ingredients: { saf: ing('saf', 1, 'g', 900) } }).ingredientCost, 0.9);
+    t('10 t flour at ₽0.10/g = ₽1,000,000', E.calcRecipe({ id: 'b', lines: [L('flour', 10000, 'kg')], finishedWeight: 1e7 }, { ingredients: ings }).ingredientCost, 1e6);
+    t('No intermediate rounding: 3 × ₽10/3 = ₽10', E.calcRecipe({ id: 'p', lines: [L('third', 3)], finishedWeight: 3 }, { ingredients: { third: ing('third', 3, 'g', 10) } }).ingredientCost, 10, 1e-12);
+
+    // 16. Owner's spreadsheet formulas reproduced exactly
+    t('Sheet, Stuffed peppers: ₽277.07 at 70 % margin → 923.5658', E.priceFromCost(277.0697521, 'margin', 0.7).price, 923.5658403, 1e-9);
+    t('Sheet, peppers: 150 % markup on 206.46 → 516.1508', E.priceFromCost(206.460322, 'markup', 1.5).price, 516.1508050, 1e-9);
+    t('Sheet, syrniki: 75 % margin = 300 % markup', E.marginToMarkup(0.75), 3);
+
+    // 17. Sales log
+    var sf = E.saleFigures({ weightG: 1081, costPerGram: 0.29, price: 786 });
+    t('Logged sale: cost 313.49', sf.cost, 313.49);
+    t('… margin 60.12 %', sf.margin, 472.51 / 786);
+    t('Logged sale with packaging ₽20: cost 333.49', E.saleFigures({ weightG: 1081, costPerGram: 0.29, price: 786, packagingCost: 20 }).cost, 333.49);
+    var ag = E.aggregateSales([{ date: '2026-08-17', weightG: 100, costPerGram: 1, price: 200 }, { date: '2026-08-20', weightG: 100, costPerGram: 1, price: 100 }], function (s) { return s.date.slice(0, 7); });
+    t('Monthly total: gross profit 100 of 300 → 33.3 % margin', ag[0].margin, 1 / 3);
+    return out;
+  };
+});
+</script>
+<script>
+{
+const E = LadnoEngine, isNum = E.isNum, num = E.num;
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NF = {}; const nf = (d, min) => NF[d + '_' + min] || (NF[d + '_' + min] = new Intl.NumberFormat('en-GB', { minimumFractionDigits: min ?? d, maximumFractionDigits: d }));
+const rub = (x, d = 2) => isNum(x) ? (x < 0 ? '−₽' : '₽') + nf(d, Math.min(d, 2)).format(Math.abs(x)) : '—';
+const rubg = x => isNum(x) ? '₽' + nf(4, 2).format(x) : '—';
+const pct = (x, d = 1) => isNum(x) ? nf(d, d).format(x * 100) + ' %' : '—';
+const g = (x, d = 0) => isNum(x) ? nf(d, 0).format(x) + ' g' : '—';
+const qtyf = (x, u) => isNum(x) ? nf(3, 0).format(x) + ' ' + (E.UNITS[u] ? E.UNITS[u].label : '') : '—';
+const per = u => ({ g: 'g', ml: 'ml', pcs: 'pc' }[u] || u);
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fdate = s => { if (!s) return '—'; const p = String(s).slice(0, 10).split('-'); return p.length === 3 ? (+p[2]) + ' ' + (MON[+p[1] - 1] || p[1]) + ' ' + p[0] : esc(s); };
+const uid = p => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const clone = o => JSON.parse(JSON.stringify(o));
+const pctIn = v => { const n = num(v); return n === null ? null : isNaN(n) ? NaN : n / 100; };
+const pctOut = v => isNum(v) ? String(Math.round(v * 1e8) / 1e6) : '';
+const numOut = v => isNum(v) ? String(v) : '';
+const byName = (a, b) => a.name.localeCompare(b.name, 'ru');
+
+const DEFAULTS = { defaultMargin: 0.6, rounding: { mode: 'step', step: 10, dir: 'nearest' }, tolerance: 0.02, reviewMargin: 0.55, positioning: [] };
+const ING_CATS = ['Meat & poultry', 'Fish & seafood', 'Dairy & eggs', 'Fruit & vegetables', 'Dry goods', 'Oils & fats', 'Nuts & dried fruit', 'Chocolate & confectionery', 'Spices & seasoning', 'Own preparations', 'Other'];
+const REC_CATS = ['Main dishes', 'Soups', 'Frozen meals', 'Sauces & pâtés', 'Breakfast', 'Bread & baking', 'Sweets & desserts', 'Snacks', 'Uncategorised'];
+
+/* ================= storage: on this device only (IndexedDB, localStorage fallback) ================= */
+const S = { ing: {}, rec: {}, sales: {}, settings: clone(DEFAULTS), mode: 'loading', persisted: null, err: null, savedAt: null };
+const IDB = { name: 'ladno', store: 'state', key: 'main' };
+const LS = 'ladno-data-v1';
+let idb = null;
+function idbOpen() {
+  return new Promise((ok, no) => {
+    if (!('indexedDB' in window)) return no(new Error('no indexedDB'));
+    const r = indexedDB.open(IDB.name, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(IDB.store);
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); r.onblocked = () => no(new Error('blocked'));
+  });
+}
+const idbReq = (mode, fn) => new Promise((ok, no) => { const tx = idb.transaction(IDB.store, mode); const q = fn(tx.objectStore(IDB.store)); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => no(tx.error); tx.onabort = () => no(tx.error); });
+const snapshot = () => ({ ing: S.ing, rec: S.rec, sales: S.sales, settings: S.settings, savedAt: new Date().toISOString() });
+function applySnapshot(o) { o = o || {}; S.ing = o.ing || {}; S.rec = o.rec || {}; S.sales = o.sales || {}; S.settings = Object.assign(clone(DEFAULTS), o.settings || {}); S.savedAt = o.savedAt || null; }
+let saveChain = Promise.resolve(), saveTimer = null, saveWaiters = [];
+function persist() {
+  return new Promise((ok, no) => {
+    saveWaiters.push({ ok, no }); clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      const w = saveWaiters; saveWaiters = []; const snap = snapshot();
+      saveChain = saveChain.catch(() => {}).then(() => S.mode === 'idb' ? idbReq('readwrite', st => st.put(snap, IDB.key)) : localStorage.setItem(LS, JSON.stringify(snap)))
+        .then(() => { S.savedAt = snap.savedAt; S.err = null; storeBadge(); w.forEach(x => x.ok()); },
+              e => { S.err = String(e && e.message || e); storeBadge(); toast('Could not save on this device: ' + S.err + '. Download a backup now.', 1); w.forEach(x => x.no(e)); });
+    }, 120);
+  });
+}
+function put(key, obj) { obj = clone(obj); S[key][obj.id] = obj; schedule(); return persist(); }
+function hardDelete(key, id) { delete S[key][id]; schedule(); return persist(); }
+function putSettings(o) { S.settings = Object.assign({}, S.settings, o); schedule(); return persist(); }
+async function initStore() {
+  try { idb = await idbOpen(); applySnapshot(await idbReq('readonly', st => st.get(IDB.key))); S.mode = 'idb'; }
+  catch (e) { try { applySnapshot(JSON.parse(localStorage.getItem(LS) || '{}')); S.mode = 'local'; } catch (x) { S.mode = 'local'; S.err = 'storage unavailable'; } }
+  try { if (navigator.storage && navigator.storage.persist) S.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist()); } catch (e) { S.persisted = null; }
+  storeBadge(); render();
+}
+function storeBadge() {
+  const el = $('#store'); let h;
+  if (S.err) h = '<span class="dot warn"></span>Saving failed on this device (' + esc(S.err) + '). Download a backup.';
+  else if (S.mode === 'loading') h = '<span class="dot"></span>Opening on-device storage…';
+  else h = '<span class="dot ok"></span>Saved on this device only. Nothing is sent to the cloud.' + (S.persisted === false ? '<br><span class="small">The browser may clear storage when space is low: install the app and keep backups.</span>' : '');
+  el.innerHTML = h;
+}
+const ready = () => S.mode !== 'loading';
+
+/* ================= derived data (all figures come from the engine) ================= */
+const live = o => Object.values(o).filter(x => !x.deleted);
+const liveIng = () => live(S.ing).filter(i => i.kind !== 'packaging');
+const livePack = () => live(S.ing).filter(i => i.kind === 'packaging');
+const ctx = () => ({ ingredients: S.ing, recipes: S.rec });
+function lastSale(rid) { let best = null; live(S.sales).forEach(s => { if (s.recipeId === rid && (!best || s.date > best.date)) best = s; }); return best; }
+// Current price per item: entered by the owner, else derived from the latest sale in the log.
+function currentPrice(r, c) {
+  const cp = num(r.pricing && r.pricing.currentPrice);
+  if (isNum(cp) && cp > 0) return { price: cp, src: 'entered' };
+  const s = lastSale(r.id);
+  if (s && isNum(num(s.price)) && num(s.weightG) > 0 && isNum(c.portionWeightG)) {
+    const items = num(s.items) > 0 ? num(s.items) : num(s.weightG) / c.portionWeightG;
+    return { price: num(s.price) / items, src: 'from the last sale, ' + fdate(s.date), sale: s };
+  }
+  return null;
+}
+function analyze(r, opts) {
+  const c = E.calcRecipe(r, Object.assign(ctx(), opts || {}));
+  const pricing = Object.assign({ method: 'margin', value: S.settings.defaultMargin, basis: 'full', rounding: S.settings.rounding }, r.pricing || {});
+  if (pricing.value === null || pricing.value === undefined) pricing.value = S.settings.defaultMargin;
+  if (!pricing.rounding) pricing.rounding = S.settings.rounding;
+  const cur = c.ok ? currentPrice(r, c) : null;
+  const pr = E.priceRecipe(c, Object.assign({}, pricing, { currentPrice: cur ? cur.price : null }));
+  return { r, c, pricing, pr, cur };
+}
+function review(a) {
+  const why = [];
+  if (!a.c.ok) why.push('costing incomplete');
+  else if (!a.pr.ok) why.push('no price calculated');
+  else {
+    const m = a.pr.current ? a.pr.current.margin : a.pr.actualMargin;
+    if (a.pr.current && a.pr.current.price < a.pr.costPortion) why.push('price below cost');
+    else if (a.pr.current && a.pr.current.margin < a.pr.targetMargin - S.settings.tolerance) why.push('margin below target');
+    if (isNum(m) && m < S.settings.reviewMargin) why.push('margin under ' + pct(S.settings.reviewMargin, 0));
+    if (a.c.warnings.some(w => w.code === 'yield_assumed')) why.push('finished weight not weighed');
+  }
+  const up = risingIngredients(a.r);
+  if (up.length) why.push('price rises: ' + up.map(x => x.name).slice(0, 3).join(', '));
+  return why;
+}
+function risingIngredients(r) {
+  const out = [];
+  (r.lines || []).concat(r.packaging || []).forEach(l => { if (l.kind === 'recipe') return; const i = S.ing[l.refId]; if (!i) return; const ch = E.priceChange(i); if (ch && ch.change > 0.0001) out.push({ name: i.name, ch }); });
+  return out;
+}
+const effMargin = a => a.pr.ok ? (a.pr.current ? a.pr.current.margin : a.pr.actualMargin) : null;
+const effMarkup = a => a.pr.ok ? (a.pr.current ? a.pr.current.markup : a.pr.actualMarkup) : null;
+function usage(ingId) { return live(S.rec).filter(r => (r.lines || []).some(l => l.kind !== 'recipe' && l.refId === ingId) || (r.packaging || []).some(p => p.refId === ingId)); }
+
+/* ================= routing & rendering ================= */
+let view = 'home', param = null, pendingRender = false, renderQueued = false;
+const VIEWS = {};
+function route() {
+  const h = location.hash.replace('#', '') || 'home';
+  const m = h.match(/^(recipe)-(.+)$/);
+  if (m) { view = m[1]; param = m[2]; } else { view = VIEWS[h] ? h : 'home'; param = null; }
+  if (view !== 'recipe') editor = null;
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === (view === 'recipe' ? 'recipes' : view)));
+  const on = $('#nav a.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  render(); window.scrollTo(0, 0);
+}
+function render() {
+  if (!ready()) { $('#main').innerHTML = '<div class="empty">Loading…</div>'; return; }
+  pendingRender = false;
+  $('#main').innerHTML = VIEWS[view].render(param);
+  VIEWS[view].after && VIEWS[view].after(param);
+}
+function schedule() {
+  if (renderQueued) return; renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false;
+    if ($('#dlg').open) { pendingRender = true; return; }
+    if (view === 'recipe' && editor) { editor.refresh(); return; }
+    const a = document.activeElement;
+    if (a && $('#main').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) { pendingRender = true; return; }
+    render();
+  });
+}
+document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && !$('#dlg').open) { const a = document.activeElement; if (!(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) render(); } }, 50));
+
+/* ================= UI helpers ================= */
+let toastT;
+function toast(t, bad) { let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); } el.textContent = t; el.classList.toggle('err', !!bad); clearTimeout(toastT); toastT = setTimeout(() => el.remove(), 4200); }
+function openDlg(html, onOpen) { $('#dlgBody').innerHTML = html; const d = $('#dlg'); if (!d.open) d.showModal(); onOpen && onOpen(); }
+function closeDlg() { const d = $('#dlg'); if (d.open) d.close(); if (pendingRender) schedule(); }
+$('#dlg').addEventListener('close', () => { if (pendingRender) schedule(); });
+function confirmDlg(title, text, okLabel, onOk, danger) {
+  openDlg('<h2>' + esc(title) + '</h2><div>' + text + '</div><div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn" data-act="dlg-close">Cancel</button><button class="btn ' + (danger ? 'warn' : 'pri') + '" id="dlgOk">' + esc(okLabel) + '</button></div>');
+  $('#dlgOk').onclick = async () => { $('#dlgOk').disabled = true; try { await onOk(); } finally { closeDlg(); } };
+}
+const out = (label, value, hint) => '<label class="f"><span>' + esc(label) + '</span><div class="out" aria-live="polite">' + value + '<em>calculated</em></div>' + (hint ? '<small>' + hint + '</small>' : '') + '</label>';
+const fld = (label, attrs, hint) => '<label class="f"><span>' + esc(label) + '</span><input ' + attrs + '>' + (hint ? '<small>' + hint + '</small>' : '') + '</label>';
+const opt = (v, l, sel) => '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + '>' + esc(l) + '</option>';
+const msgs = (list, cls) => list && list.length ? '<div class="msg ' + cls + '"><ul>' + list.map(m => '<li>' + esc(m.msg || m) + '</li>').join('') + '</ul></div>' : '';
+const legend = '<div class="legend"><span><i class="sw"></i>you enter</span><span><i class="sw c"></i>calculated automatically</span></div>';
+function bars(items, opts) {
+  opts = opts || {}; const max = opts.max || Math.max(...items.map(i => Math.abs(i.v || 0)), 1e-9);
+  return '<div class="bars">' + items.map(i => '<div class="bar"><span class="nm" title="' + esc(i.l) + '">' + esc(i.l) + '</span><div class="tr"><div class="fl ' + (i.c || '') + '" style="width:' + Math.max(0, Math.min(100, (i.v || 0) / max * 100)) + '%"></div>' + (isNum(i.mk) ? '<span class="mk" style="left:' + Math.min(100, i.mk / max * 100) + '%" title="target"></span>' : '') + '</div><b class="small">' + i.t + '</b></div>').join('') + '</div>';
+}
+function levelTag(level) { return { ok: '<span class="tag ok">on target</span>', high: '<span class="tag ok">above target</span>', below: '<span class="tag mid">below target</span>', loss: '<span class="tag bad">loss</span>', incomplete: '<span class="tag bad">data missing</span>' }[level] || ''; }
+const asOpts = () => ({ fmt: rub, pct, tolerance: S.settings.tolerance });
+
+/* ================= DASHBOARD ================= */
+const F = { cat: '', rec: '', from: '', to: '' };
+VIEWS.home = {
+  render() {
+    const recs = live(S.rec).filter(r => !r.archived);
+    if (!recs.length && !live(S.ing).length) return '<div class="top"><div><h1>Welcome to ЛАДНО</h1><p>Recipe costing, packaging and pricing. Everything you enter stays on this device.</p></div></div><div class="card empty"><p>There is no data on this device yet.</p><div class="row" style="justify-content:center"><label class="btn pri">Load the sheet data file or a backup<input type="file" accept=".json,application/json" data-restore hidden></label><a class="btn" href="#ingredients">Start from scratch</a></div><p class="small" style="margin-top:14px">The sheet data file holds your ingredients, packaging, 17 recipes and 36 sales from the "Домашняя Еда" sheet, with its errors corrected. See <a href="#audit">Sheet audit</a> for what was fixed.</p></div>';
+    const cats = [...new Set(recs.map(r => r.category || 'Uncategorised'))].sort();
+    let sel = recs.filter(r => (!F.cat || (r.category || 'Uncategorised') === F.cat) && (!F.rec || r.id === F.rec));
+    const A = sel.map(r => analyze(r)), ok = A.filter(a => a.c.ok && a.pr.ok && isNum(effMargin(a)));
+    const totalCost = A.filter(a => a.c.ok).reduce((s, a) => s + a.c.totalBatchCost, 0);
+    const avgM = ok.length ? ok.reduce((s, a) => s + effMargin(a), 0) / ok.length : null;
+    const avgK = ok.length ? ok.reduce((s, a) => s + effMarkup(a), 0) / ok.length : null;
+    const sorted = ok.slice().sort((x, y) => effMargin(y) - effMargin(x));
+    const rv = A.map(a => ({ a, why: review(a) })).filter(x => x.why.length);
+    const rvPrice = rv.filter(x => x.why.some(w => w !== 'finished weight not weighed')).length, unweighed = A.filter(a => a.c.warnings.some(w => w.code === 'yield_assumed')).length;
+    const sales = live(S.sales).filter(s => (!F.from || s.date >= F.from) && (!F.to || s.date <= F.to) && (!F.rec || s.recipeId === F.rec) && (!F.cat || ((S.rec[s.recipeId] || {}).category || 'Uncategorised') === F.cat));
+    const sTot = E.aggregateSales(sales, () => 'all')[0];
+    const months = E.aggregateSales(sales, s => s.date.slice(0, 7));
+    const byCat = {};
+    A.filter(a => a.c.ok).forEach(a => { a.c.lines.forEach(l => { if (!l.ok) return; const k = l.category || 'Other'; byCat[k] = (byCat[k] || 0) + l.cost; }); if (a.c.packagingBatch) byCat.Packaging = (byCat.Packaging || 0) + a.c.packagingBatch; });
+    const catPerf = {};
+    ok.forEach(a => { const k = a.r.category || 'Uncategorised'; const o = catPerf[k] || (catPerf[k] = { n: 0, m: 0, gp: 0 }); o.n++; o.m += effMargin(a); o.gp += (a.pr.current ? a.pr.current.grossProfit : a.pr.gpPortion) || 0; });
+    const ups = live(S.ing).map(i => ({ i, ch: E.priceChange(i) })).filter(x => x.ch && Math.abs(x.ch.change) > 0.0001).sort((a, b) => b.ch.change - a.ch.change);
+    const multi = ups.filter(x => usage(x.i.id).length >= 2);
+    const declining = A.filter(a => a.c.ok).map(a => ({ a, prev: E.calcRecipe(a.r, Object.assign(ctx(), { usePrevious: true })) })).filter(x => x.prev.ok && x.prev.totalBatchCost < x.a.c.totalBatchCost - 0.005);
+    const opps = ok.filter(a => a.pr.current && a.pr.current.margin < a.pr.targetMargin - S.settings.tolerance);
+    const filt = '<details class="card" style="margin-bottom:16px"' + (F.cat || F.rec || F.from || F.to || innerWidth > 900 ? ' open' : '') + '><summary>Filters</summary><div class="fields" style="margin-top:10px"><label class="f"><span>Category</span><select data-filter="cat">' + opt('', 'All categories') + cats.map(c => opt(c, c, F.cat === c)).join('') + '</select></label><label class="f"><span>Recipe</span><select data-filter="rec">' + opt('', 'All recipes') + recs.slice().sort(byName).map(r => opt(r.id, r.name, F.rec === r.id)).join('') + '</select></label><label class="f"><span>Sales from</span><input type="date" data-filter="from" value="' + esc(F.from) + '"></label><label class="f"><span>to</span><input type="date" data-filter="to" value="' + esc(F.to) + '"></label></div></details>';
+    const top3 = arr => arr.slice(0, 3).map(a => '<a href="#recipe-' + esc(a.r.id) + '">' + esc(a.r.name) + '</a> ' + pct(effMargin(a))).join('<br>');
+    return '<div class="top"><div><h1>' + (avgM !== null ? 'Average gross margin ' + pct(avgM) : 'Business overview') + '</h1><p>' + recs.length + ' active recipes · ' + liveIng().length + ' ingredients · ' + livePack().length + ' packaging items · every figure is calculated from your saved data</p></div><div class="row"><button class="btn" data-act="xlsx">Export to Excel</button><a class="btn pri" href="#recipe-new">New recipe</a></div></div>' + filt +
+      '<div class="kpis">' +
+      '<div class="kpi hero"><span>Average gross margin</span><b>' + pct(avgM) + '</b><small>average markup ' + pct(avgK) + ' · ' + ok.length + ' of ' + A.length + ' recipes costed</small></div>' +
+      '<div class="kpi"><span>Cost of one batch of each</span><b>' + rub(totalCost, 0) + '</b><small>ingredients, packaging and other costs</small></div>' +
+      '<div class="kpi"><span>Highest margin</span><b class="small" style="font-size:16px">' + (sorted.length ? top3(sorted) : '—') + '</b></div>' +
+      '<div class="kpi"><span>Lowest margin</span><b class="small" style="font-size:16px">' + (sorted.length ? top3(sorted.slice().reverse()) : '—') + '</b></div>' +
+      '<div class="kpi"><span>Prices to review</span><b style="color:var(--accent)">' + rvPrice + '</b><small>of ' + A.length + ' recipes' + (unweighed ? ' · ' + unweighed + ' more with an unweighed batch' : '') + '</small></div>' +
+      '<div class="kpi"><span>Sales in the log</span><b>' + (sTot ? rub(sTot.revenue, 0) : '—') + '</b><small>' + (sTot ? 'gross profit ' + rub(sTot.grossProfit, 0) + ' · margin ' + pct(sTot.margin) : 'no sales in this period') + '</small></div>' +
+      '</div>' +
+      '<div class="grid g2">' +
+      '<div class="card"><h2>Item cost and price</h2><p class="small muted">Green: cost of one item including packaging. Beige: price (current, or recommended if none is recorded).</p>' +
+        (ok.length ? (() => { const mx = Math.max(...ok.map(b => Math.max(b.pr.costPortion, b.pr.current ? b.pr.current.price : b.pr.finalPortion))); return '<div class="bars">' + ok.slice().sort((x, y) => y.pr.costPortion - x.pr.costPortion).map(a => { const p = a.pr.current ? a.pr.current.price : a.pr.finalPortion; return '<div class="bar"><span class="nm"><a href="#recipe-' + esc(a.r.id) + '">' + esc(a.r.name) + '</a></span><div><div class="tr" style="height:9px;margin-bottom:3px"><div class="fl" style="width:' + (a.pr.costPortion / mx * 100) + '%"></div></div><div class="tr" style="height:9px"><div class="fl o" style="width:' + (p / mx * 100) + '%"></div></div></div><b class="small">' + rub(a.pr.costPortion) + ' → ' + rub(p, 0) + '</b></div>'; }).join('') + '</div>'; })() : '<p class="muted">No recipe is fully costed yet.</p>') + '</div>' +
+      '<div class="card"><h2>Gross margin by product</h2><p class="small muted">The dark mark is the recipe\'s target margin.</p>' +
+        (ok.length ? bars(sorted.map(a => ({ l: a.r.name, v: Math.max(0, effMargin(a)), mk: a.pr.targetMargin, t: pct(effMargin(a)), c: effMargin(a) < a.pr.targetMargin - S.settings.tolerance ? 't' : '' })), { max: 1 }) : '<p class="muted">No data.</p>') + '</div>' +
+      '<div class="card"><h2>Needs attention</h2>' + (rv.length ? '<ul class="ins">' + rv.map(x => '<li class="' + (x.why.some(w => /below cost|incomplete|no price/.test(w)) ? 'bad' : '') + '"><a href="#recipe-' + esc(x.a.r.id) + '"><b>' + esc(x.a.r.name) + '</b></a>: ' + esc(x.why.join('; ')) + '</li>').join('') + '</ul>' : '<p class="muted">Every recipe is costed and on target.</p>') + '</div>' +
+      '<div class="card"><h2>Signals</h2><ul class="ins">' +
+        (ups.length ? ups.slice(0, 6).map(x => '<li class="' + (x.ch.change > 0 ? 'bad' : 'ok') + '">' + esc(x.i.name) + (x.ch.change > 0 ? ': price up ' : ': price down ') + pct(Math.abs(x.ch.change)) + ' (' + rubg(x.ch.from) + ' → ' + rubg(x.ch.to) + ' per ' + per(E.baseUnitOf(x.i.purchaseUnit)) + ')' + (usage(x.i.id).length ? ', used in ' + usage(x.i.id).length + ' recipe(s)' : '') + '</li>').join('') : '<li>No purchase price changes yet. Price history builds up as you update prices on ingredients and packaging.</li>') +
+        multi.map(x => '<li>The price change for "' + esc(x.i.name) + '" affects ' + usage(x.i.id).length + ' recipes: ' + usage(x.i.id).map(r => esc(r.name)).join(', ') + '</li>').join('') +
+        declining.map(x => '<li class="bad">Margin falling on "' + esc(x.a.r.name) + '": batch cost rose from ' + rub(x.prev.totalBatchCost) + ' to ' + rub(x.a.c.totalBatchCost) + '</li>').join('') +
+        opps.map(a => '<li class="ok">"' + esc(a.r.name) + '": the price ' + rub(a.pr.current.price) + ' (' + esc(a.cur.src) + ') gives a ' + pct(a.pr.current.margin) + ' margin. ' + rub(a.pr.finalPortion) + ' reaches the ' + pct(a.pr.targetMargin) + ' target and adds ' + rub(a.pr.finalPortion - a.pr.current.price) + ' gross profit per item.</li>').join('') +
+      '</ul></div>' +
+      '<div class="card"><h2>Where the money goes</h2><p class="small muted">One batch of each costed recipe, by ingredient group and packaging.</p>' + (Object.keys(byCat).length ? bars(Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ l: k, v, t: rub(v, 0), c: k === 'Packaging' ? 'o' : '' }))) : '<p class="muted">No data.</p>') + '</div>' +
+      '<div class="card"><h2>Product categories</h2>' + (Object.keys(catPerf).length ? '<table class="stack"><thead><tr><th>Category</th><th class="n">Recipes</th><th class="n">Avg margin</th><th class="n">Avg profit per item</th></tr></thead><tbody>' + Object.entries(catPerf).sort((a, b) => b[1].m / b[1].n - a[1].m / a[1].n).map(([k, o]) => '<tr><td>' + esc(k) + '</td><td class="n">' + o.n + '</td><td class="n">' + pct(o.m / o.n) + '</td><td class="n">' + rub(o.gp / o.n) + '</td></tr>').join('') + '</tbody></table>' : '<p class="muted">No data.</p>') + '</div>' +
+      '<div class="card"><h2>Sales by month</h2>' + (months.length ? bars(months.map(m => ({ l: monthName(m.key), v: m.revenue, t: rub(m.revenue, 0) + ' · ' + pct(m.margin) }))) + '<p class="small muted">From the sales log: revenue and gross margin, with cost as recorded on each sale.</p>' : '<p class="muted">No sales in this period.</p>') + '</div>' +
+      '</div><p class="small muted" style="margin-top:18px">All profit figures are gross profit: sales minus production cost (ingredients, packaging and the other costs you enter). It is not net profit: rent, delivery, taxes and other business costs are not included.</p>';
+  }
+};
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthName = k => { const [y, m] = k.split('-'); return (MONTHS[+m - 1] || k) + ' ' + y; };
+
+/* ================= RECIPES (list) ================= */
+const RF = { q: '', cat: '', arch: false };
+VIEWS.recipes = {
+  render() {
+    return '<div class="top"><div><h1>Recipes</h1><p>Cost and price of every product at today\'s ingredient and packaging prices.</p></div><div class="row"><button class="btn" data-act="xlsx">Export to Excel</button><a class="btn pri" href="#recipe-new">New recipe</a></div></div>' +
+      '<div class="card"><div class="row" style="margin-bottom:12px"><input id="rq" type="search" placeholder="Search by name" value="' + esc(RF.q) + '" style="max-width:320px"><select id="rcat" style="max-width:240px">' + opt('', 'All categories') + REC_CATS.concat([...new Set(live(S.rec).map(r => r.category))]).filter((v, i, a) => v && a.indexOf(v) === i).map(c => opt(c, c, RF.cat === c)).join('') + '</select><label class="row small"><input type="checkbox" id="rarch" style="width:20px;min-height:20px"' + (RF.arch ? ' checked' : '') + '> show archived</label></div><div id="rlist"></div></div>';
+  },
+  after() { const upd = () => { RF.q = $('#rq').value; RF.cat = $('#rcat').value; RF.arch = $('#rarch').checked; $('#rlist').innerHTML = recipeTable(); }; $('#rq').oninput = upd; $('#rcat').onchange = upd; $('#rarch').onchange = upd; upd(); }
+};
+function recipeTable() {
+  const q = RF.q.trim().toLowerCase();
+  const list = live(S.rec).filter(r => (!!r.archived === RF.arch) && (!q || (r.name + ' ' + (r.description || '')).toLowerCase().includes(q)) && (!RF.cat || r.category === RF.cat)).sort(byName);
+  if (!list.length) return '<div class="empty">' + (RF.arch ? 'No archived recipes.' : 'No recipes found.') + '</div>';
+  return '<div class="scroll"><table class="stack"><thead><tr><th>Recipe</th><th>Category</th><th class="n">Batch</th><th class="n">Item cost</th><th class="n">Item price</th><th class="n">Margin</th><th>Status</th></tr></thead><tbody>' +
+    list.map(r => { const a = analyze(r); const as = E.assess(a.c, a.pr, asOpts()); const why = review(a);
+      return '<tr class="click" data-go="#recipe-' + esc(r.id) + '"><td><b>' + esc(r.name) + '</b><br><span class="small muted">v' + esc(r.version || 1) + ' · edited ' + fdate(r.modified) + '</span></td><td>' + esc(r.category || '—') + '</td><td class="n">' + rub(a.c.totalBatchCost) + '<br><span class="small muted">' + g(a.c.finishedWeightG) + '</span></td><td class="n">' + rub(a.c.portionCost) + (a.c.packagingPerItem ? '<br><span class="small muted">incl. ' + rub(a.c.packagingPerItem) + ' packaging</span>' : '') + '</td><td class="n">' + (a.pr.ok && isNum(a.pr.finalPortion) ? rub(a.pr.current ? a.pr.current.price : a.pr.finalPortion) : '—') + '</td><td class="n">' + pct(effMargin(a)) + '</td><td>' + levelTag(as.level) + (why.length && as.level !== 'incomplete' ? ' <span class="tag mid" title="' + esc(why.join('; ')) + '">check</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+}
+
+/* ================= RECIPE (editor) ================= */
+let editor = null;
+function newRecipe() {
+  return { id: uid('r'), name: '', category: 'Main dishes', description: '', version: 0, created: null, modified: null, notes: '', lines: [], packaging: [], extraCosts: [], finishedWeight: null, portionWeight: null, portions: null,
+    pricing: { method: 'margin', value: S.settings.defaultMargin, basis: 'full', rounding: clone(S.settings.rounding), currentPrice: null }, archived: false, deleted: false };
+}
+VIEWS.recipe = {
+  render(id) {
+    if (!editor || editor.srcId !== id) {
+      const src = id === 'new' ? newRecipe() : S.rec[id];
+      if (!src) return '<div class="empty"><h2>Recipe not found</h2><a class="btn" href="#recipes">Back to recipes</a></div>';
+      editor = makeEditor(clone(src), id);
+    }
+    return editor.html();
+  },
+  after() { editor && editor.bind(); }
+};
+const ingOptions = sel => {
+  const by = {}; liveIng().forEach(i => (by[i.category || 'Other'] = by[i.category || 'Other'] || []).push(i));
+  return opt('', '— choose —') + Object.keys(by).sort().map(c => '<optgroup label="' + esc(c) + '">' + by[c].sort(byName).map(i => opt('i:' + i.id, i.name, sel === 'i:' + i.id)).join('') + '</optgroup>').join('');
+};
+const packOptions = sel => opt('', '— choose —') + livePack().sort(byName).map(p => opt(p.id, p.name, sel === p.id)).join('');
+function makeEditor(d, srcId) {
+  const ed = { d, srcId, dirty: false };
+  if (!d.packaging) d.packaging = [];
+  if (!d.pricing) d.pricing = { method: 'margin', value: S.settings.defaultMargin, basis: 'full', rounding: clone(S.settings.rounding) };
+  if (!d.pricing.rounding) d.pricing.rounding = clone(S.settings.rounding);
+  ed.html = () => {
+    const recOpts = live(S.rec).filter(r => r.id !== d.id).sort(byName);
+    const lineRow = (l, i) => '<tr data-line="' + i + '"><td style="min-width:220px"><select data-l="ref" aria-label="Ingredient">' + ingOptions(l.kind === 'recipe' ? '' : 'i:' + l.refId) + (recOpts.length ? '<optgroup label="Own preparations (your recipes)">' + recOpts.map(r => opt('r:' + r.id, r.name, l.kind === 'recipe' && l.refId === r.id)).join('') + '</optgroup>' : '') + '</select></td>' +
+      '<td style="width:100px"><input data-l="qty" inputmode="decimal" value="' + esc(numOut(l.qty)) + '" aria-label="Quantity"></td>' +
+      '<td style="min-width:74px"><select data-l="unit" aria-label="Unit">' + Object.keys(E.UNITS).map(u => opt(u, E.UNITS[u].label, l.unit === u)).join('') + '</select></td>' +
+      '<td class="n" data-lc="unit"></td><td class="n" data-lc="cost"></td><td style="width:44px"><button class="link" data-act="line-del" data-i="' + i + '" aria-label="Remove line">✕</button></td></tr>';
+    const packRow = (p, i) => '<tr data-pack="' + i + '"><td style="min-width:220px"><select data-k="ref" aria-label="Packaging item">' + packOptions(p.refId) + '</select></td>' +
+      '<td style="width:100px"><input data-k="units" inputmode="decimal" value="' + esc(numOut(p.unitsPerItem)) + '" aria-label="Units per item sold"></td>' +
+      '<td class="n" data-pc="unit"></td><td class="n" data-pc="item"></td><td class="n" data-pc="batch"></td><td style="width:44px"><button class="link" data-act="pack-del" data-i="' + i + '" aria-label="Remove packaging">✕</button></td></tr>';
+    const ex = d.extraCosts || [];
+    return '<div class="top"><div><p><a href="#recipes">← Recipes</a></p><h1 id="edTitle">' + esc(d.name || 'New recipe') + '</h1><p>' + (d.version ? 'Version ' + esc(d.version) + ' · created ' + fdate(d.created) + ' · edited ' + fdate(d.modified) : 'Not saved yet') + (d.archived ? ' · <span class="tag mid">archived</span>' : '') + '</p></div>' +
+      '<div class="row"><span id="dirty" class="small muted"></span><button class="btn pri" data-act="rec-save">Save</button>' + (srcId !== 'new' ? '<button class="btn" data-act="rec-dup">Duplicate</button><button class="btn" data-act="rec-arch">' + (d.archived ? 'Restore from archive' : 'Archive') + '</button><button class="btn warn" data-act="rec-del">Delete</button>' : '') + '</div></div>' + legend +
+      '<div class="split"><div class="grid">' +
+      '<div class="card"><h2>Product</h2><div class="fields">' + fld('Recipe name *', 'data-f="name" value="' + esc(d.name) + '" required', 'may be in Russian') +
+        '<label class="f"><span>Category</span><select data-f="category">' + REC_CATS.concat(d.category && !REC_CATS.includes(d.category) ? [d.category] : []).map(c => opt(c, c, d.category === c)).join('') + '</select></label></div>' +
+        '<label class="f" style="margin-top:12px"><span>Description</span><textarea data-f="description">' + esc(d.description) + '</textarea></label></div>' +
+      '<div class="card"><h2>Ingredients</h2><p class="small muted">Enter the quantity that goes into one batch. The cost comes from today\'s purchase price.</p><div class="scroll"><table class="lines"><thead><tr><th>Ingredient</th><th>Qty</th><th>Unit</th><th class="n">Unit cost</th><th class="n">Cost</th><th></th></tr></thead><tbody id="lines">' + d.lines.map(lineRow).join('') + '</tbody></table></div>' +
+        '<div class="row" style="margin-top:10px"><button class="btn sm" data-act="line-add">+ Add ingredient</button><button class="btn sm" data-act="ing-new-inline">+ New ingredient</button></div></div>' +
+      '<div class="card"><h2>Yield and items</h2><div class="fields">' +
+        out('Raw ingredient weight', '<span id="o-raw"></span>', 'lines with unknown weight are left out') +
+        fld('Finished batch weight, g *', 'data-f="finishedWeight" inputmode="decimal" value="' + esc(numOut(d.finishedWeight)) + '"', 'weigh it after cooking or baking') +
+        out('Cooking loss', '<span id="o-loss"></span>') +
+        fld('Item weight (as sold), g', 'data-f="portionWeight" inputmode="decimal" value="' + esc(numOut(d.portionWeight)) + '"', 'weight of one pack you sell') +
+        fld('Number of items', 'data-f="portions" inputmode="decimal" value="' + esc(numOut(d.portions)) + '"', 'leave blank to work it out from the weights') +
+        out('Items per batch', '<span id="o-por"></span>') + '</div>' +
+        '<label class="f" style="margin-top:12px"><span>Production notes</span><textarea data-f="notes">' + esc(d.notes) + '</textarea></label></div>' +
+      '<div class="card"><h2>Packaging</h2><p class="small muted">For each packaging item, enter how many units one item sold uses. The cost per unit comes from the <a href="#packaging">Packaging</a> list (total cost ÷ units purchased).</p><div class="scroll"><table class="lines"><thead><tr><th>Packaging item</th><th>Units per item sold</th><th class="n">Cost per unit</th><th class="n">Per item</th><th class="n">Per batch</th><th></th></tr></thead><tbody id="packs">' + d.packaging.map(packRow).join('') + '</tbody></table></div>' +
+        '<div class="row" style="margin-top:10px"><button class="btn sm" data-act="pack-add">+ Add packaging</button><button class="btn sm" data-act="pack-new-inline">+ New packaging item</button></div></div>' +
+      '<div class="card"><h2>Other costs</h2><p class="small muted">Labels, labour, energy and overhead. Packaging belongs in the Packaging section above, so it is not counted twice.</p><div class="scroll"><table class="lines"><thead><tr><th>Cost</th><th>Counted</th><th>Amount, ₽</th><th class="n">Per batch</th><th>On</th><th></th></tr></thead><tbody>' +
+        ex.map((c, i) => '<tr data-ex="' + i + '"><td><select data-x="cat">' + E.COST_CATS.map(k => opt(k.id, k.label, c.cat === k.id)).join('') + '</select></td><td><select data-x="mode">' + opt('batch', 'per batch', c.mode !== 'portion') + opt('portion', 'per item', c.mode === 'portion') + '</select></td><td style="width:110px"><input data-x="amount" inputmode="decimal" value="' + esc(numOut(c.amount)) + '"></td><td class="n" data-xc="' + i + '"></td><td><input type="checkbox" data-x="enabled" style="width:22px;min-height:22px"' + (c.enabled !== false ? ' checked' : '') + '></td><td><button class="link" data-act="ex-del" data-i="' + i + '" aria-label="Remove cost">✕</button></td></tr>').join('') +
+        '</tbody></table></div><button class="btn sm" data-act="ex-add" style="margin-top:10px">+ Add cost</button></div>' +
+      '</div><div class="sticky"><div class="card" id="calcPanel"></div></div></div>';
+  };
+  ed.bind = () => {
+    const root = $('#main');
+    root.oninput = root.onchange = e => {
+      const t = e.target;
+      if (t.dataset.f) { const k = t.dataset.f; const isN = ['finishedWeight', 'portionWeight', 'portions'].includes(k); d[k] = isN ? num(t.value) : t.value; if (k === 'finishedWeight') d.yieldAssumed = false; if (k === 'name') $('#edTitle').textContent = t.value || 'New recipe'; t.classList.toggle('bad', isN && t.value !== '' && !(num(t.value) > 0)); }
+      else if (t.dataset.l) { const i = +t.closest('tr').dataset.line, l = d.lines[i];
+        if (t.dataset.l === 'ref') { const [kind, id] = t.value.split(':'); l.kind = kind === 'r' ? 'recipe' : 'ingredient'; l.refId = id || null; if (l.kind === 'recipe') l.unit = 'g'; else if (S.ing[id]) { const b = E.baseUnitOf(S.ing[id].purchaseUnit); if (E.UNITS[l.unit].dim !== E.UNITS[b].dim) l.unit = b; } $('[data-l=unit]', t.closest('tr')).value = l.unit; }
+        else if (t.dataset.l === 'qty') { l.qty = num(t.value); t.classList.toggle('bad', t.value !== '' && !(num(t.value) >= 0)); }
+        else l.unit = t.value; }
+      else if (t.dataset.k) { const p = d.packaging[+t.closest('tr').dataset.pack]; if (t.dataset.k === 'ref') p.refId = t.value || null; else { p.unitsPerItem = num(t.value); t.classList.toggle('bad', t.value !== '' && !(num(t.value) >= 0)); } }
+      else if (t.dataset.x) { const i = +t.closest('tr').dataset.ex, c = d.extraCosts[i]; c[t.dataset.x] = t.dataset.x === 'enabled' ? t.checked : t.dataset.x === 'amount' ? num(t.value) : t.value; }
+      else if (t.dataset.p) setPricing(t);
+      else return;
+      ed.dirty = true; ed.calc();
+    };
+    ed.calc();
+  };
+  function setPricing(t) {
+    const p = d.pricing, k = t.dataset.p;
+    if (k === 'value') { p.value = pctIn(t.value); t.classList.toggle('bad', t.value !== '' && E.validatePct(p.method, p.value).errors.length > 0); }
+    else if (k === 'round') { const v = t.value; p.rounding = v === 'none' ? { mode: 'none' } : v === 'custom' ? { mode: 'step', step: p.rounding.step || 1, dir: p.rounding.dir || 'nearest', custom: true } : { mode: 'step', step: +v, dir: p.rounding.dir || 'nearest' }; ed.calc(true); return; }
+    else if (k === 'step') p.rounding = Object.assign({}, p.rounding, { step: num(t.value), custom: true });
+    else if (k === 'dir') p.rounding = Object.assign({}, p.rounding, { dir: t.value });
+    else if (k === 'basis') p.basis = t.value;
+    else if (k === 'current') p.currentPrice = num(t.value);
+  }
+  ed.calc = full => {
+    const a = analyze(d), c = a.c, pr = a.pr;
+    $$('#lines tr').forEach(tr => { const l = c.lines[+tr.dataset.line]; if (!l) return; $('[data-lc=unit]', tr).innerHTML = l.ok ? rubg(l.unitCost) + '<span class="small muted">/' + per(l.baseUnit || 'g') + '</span>' : ''; $('[data-lc=cost]', tr).innerHTML = l.ok ? '<b>' + rub(l.cost) + '</b>' : '<span class="tag bad" title="' + esc(l.errors[0] && l.errors[0].msg) + '">' + esc(l.errors[0] ? l.errors[0].msg : 'error') + '</span>'; });
+    $$('#packs tr').forEach(tr => { const p = c.packLines[+tr.dataset.pack]; if (!p) return; $('[data-pc=unit]', tr).innerHTML = p.ok ? rub(p.unitCost) : ''; $('[data-pc=item]', tr).innerHTML = p.ok ? '<b>' + rub(p.perItem) + '</b>' : '<span class="tag bad">' + esc(p.errors[0] ? p.errors[0].msg : 'error') + '</span>'; $('[data-pc=batch]', tr).innerHTML = p.ok && isNum(p.batch) ? rub(p.batch) : '—'; });
+    c.extras.forEach((x, i) => { const el = $('[data-xc="' + i + '"]'); if (el) el.innerHTML = x.enabled ? (x.error ? '<span class="tag bad">' + esc(x.error) + '</span>' : rub(x.total)) : '<span class="muted">off</span>'; });
+    $('#o-raw').textContent = c.rawWeightG ? g(c.rawWeightG, 1) : '—';
+    $('#o-loss').textContent = isNum(c.yieldLossG) ? g(c.yieldLossG, 1) + ' (' + pct(c.yieldLossPct) + ')' : '—';
+    $('#o-por').textContent = isNum(c.portions) ? nf(2, 0).format(c.portions) : '—';
+    const p = d.pricing, r = p.rounding || {};
+    const roundSel = r.mode === 'none' ? 'none' : r.custom ? 'custom' : String(r.step);
+    const eq = p.method === 'margin' ? 'Equals a markup of ' + pct(E.marginToMarkup(p.value)) : 'Equals a margin of ' + pct(E.markupToMargin(p.value));
+    const as = E.assess(c, pr, Object.assign(asOpts(), { sens: E.sensitivity(d, ctx(), 0.1, pr.current ? pr.current.price : pr.finalPortion) }));
+    const scen = isNum(pr.costPortion) ? E.scenarioTable(pr.costPortion, [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75]) : [];
+    const panel = $('#calcPanel');
+    const keep = document.activeElement && panel.contains(document.activeElement) ? document.activeElement.dataset.p : null;
+    $('#dirty').textContent = ed.dirty ? 'Unsaved changes' : '';
+    if (!full && keep) { $('#calcResults').innerHTML = results(); $('#eqv').textContent = eq; return; }
+    panel.innerHTML = '<h2>Price and profit</h2>' +
+      '<div class="seg" role="group" aria-label="Pricing method" style="margin:4px 0 12px"><button data-act="method" data-m="margin" class="' + (p.method !== 'markup' ? 'on' : '') + '">By margin</button><button data-act="method" data-m="markup" class="' + (p.method === 'markup' ? 'on' : '') + '">By markup</button></div>' +
+      '<div class="fields">' + fld(p.method === 'markup' ? 'Target markup, %' : 'Target gross margin, %', 'data-p="value" inputmode="decimal" value="' + esc(pctOut(p.value)) + '"', '<span id="eqv">' + eq + '</span>') +
+      '<label class="f"><span>Price rounding</span><select data-p="round">' + opt('none', 'No rounding', roundSel === 'none') + opt('1', 'To ₽1', roundSel === '1') + opt('5', 'To ₽5', roundSel === '5') + opt('10', 'To ₽10', roundSel === '10') + opt('50', 'To ₽50', roundSel === '50') + opt('custom', 'Custom step', roundSel === 'custom') + '</select></label>' +
+      (roundSel === 'custom' ? fld('Step, ₽', 'data-p="step" inputmode="decimal" value="' + esc(numOut(r.step)) + '"') : '') +
+      (r.mode !== 'none' ? '<label class="f"><span>Direction</span><select data-p="dir">' + opt('nearest', 'nearest', r.dir !== 'up' && r.dir !== 'down') + opt('up', 'up', r.dir === 'up') + opt('down', 'down', r.dir === 'down') + '</select></label>' : '') +
+      '<label class="f"><span>Price from</span><select data-p="basis">' + opt('full', 'Full cost (all costs + packaging)', p.basis !== 'materials' && p.basis !== 'ingredients') + opt('materials', 'Ingredients + packaging only', p.basis === 'materials' || p.basis === 'ingredients') + '</select></label>' +
+      fld('Current price per item, ₽', 'data-p="current" inputmode="decimal" value="' + esc(numOut(p.currentPrice)) + '"', a.cur && a.cur.src !== 'entered' ? 'blank: using the price ' + esc(a.cur.src) : 'optional, to check it') + '</div>' +
+      '<div id="calcResults" style="margin-top:14px">' + results() + '</div>';
+    function results() {
+      let h = msgs(c.errors, 'err') + msgs(pr.errors && c.ok ? pr.errors : [], 'err') + msgs(c.warnings.concat(pr.warnings || []), 'warn');
+      if (pr.ok && isNum(pr.finalPortion)) h += '<div class="price-hero"><small>Recommended price for one ' + g(c.portionWeightG) + ' item</small><div class="big">' + rub(pr.finalPortion, Number.isInteger(pr.finalPortion) ? 0 : 2) + '</div><small>exact ' + rub(pr.exactPortion) + ' · margin ' + pct(pr.actualMargin) + ' · markup ' + pct(pr.actualMarkup) + '</small></div>';
+      const row = (k, v) => '<dt>' + k + '</dt><dd>' + v + '</dd>';
+      h += '<dl class="res"><div class="hd">Batch cost</div>' + row('Ingredients', rub(c.ingredientCost)) + row('Other direct costs', rub(c.otherDirectCost)) + row('Overhead', rub(c.overheadCost)) + row('Product cost (before packaging)', rub(c.productCost)) + row('Packaging (' + (isNum(c.portions) ? nf(2, 0).format(c.portions) : '—') + ' items)', rub(c.packagingBatch)) + row('<b>Total batch cost</b>', '<b>' + rub(c.totalBatchCost) + '</b>') +
+        '<div class="hd">One item</div>' + row('Product cost per finished gram', rubg(c.costPerGram)) + row('Product in one item', isNum(c.costPerGram) && isNum(c.portionWeightG) ? rub(c.costPerGram * c.portionWeightG) : '—') + row('Packaging per item', rub(c.packagingPerItem)) + row('<b>Cost of one item</b>', '<b>' + rub(c.portionCost) + '</b>') + row('Ingredients + packaging only', rub(c.materialsPortionCost));
+      if (pr.ok) h += '<div class="hd">Price (' + (pr.basis === 'materials' ? 'from ingredients + packaging' : 'from full cost') + ')</div>' + row('Target margin / markup', pct(pr.targetMargin) + ' / ' + pct(pr.targetMarkup)) + row('Price per gram', rubg(pr.finalPerGram)) + row('Item price, exact', rub(pr.exactPortion)) + row('Item price, rounded', rub(pr.finalPortion)) + row('Revenue per batch', rub(pr.revenueBatch)) +
+        '<div class="hd">Gross profit at the rounded price</div>' + row('Per item', rub(pr.gpPortion)) + row('Per batch', rub(pr.gpBatch)) + row('Actual margin', pct(pr.actualMargin)) + row('Actual markup', pct(pr.actualMarkup)) +
+        (pr.current ? '<div class="hd">At the current price ' + rub(pr.current.price) + '</div>' + row('Gross profit per item', rub(pr.current.grossProfit)) + row('Margin / markup', pct(pr.current.margin) + ' / ' + pct(pr.current.markup)) : '');
+      h += '</dl>';
+      h += '<div class="msg ' + ({ loss: 'err', below: 'warn', incomplete: 'err' }[as.level] || 'info') + '"><b>' + esc(as.title) + '</b><ul>' + as.points.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
+      const drv = c.ok ? E.costDrivers(c).slice(0, 6) : [];
+      if (drv.length) h += '<h3 style="margin-top:14px">What drives the cost</h3>' + bars(drv.map(x => ({ l: x.name, v: x.share, t: pct(x.share, 0), c: x.extra || x.packaging ? 'o' : '' })), { max: drv[0].share });
+      if (scen.length) h += '<h3 style="margin-top:14px">Margin scenarios (per item)</h3><table><thead><tr><th>Margin</th><th class="n">Markup</th><th class="n">Price</th><th class="n">Profit</th></tr></thead><tbody>' + scen.map(s => '<tr' + (Math.abs(s.margin - pr.targetMargin) < 1e-9 ? ' style="font-weight:700"' : '') + '><td>' + pct(s.margin, 0) + '</td><td class="n">' + pct(s.markup, 0) + '</td><td class="n">' + rub(s.price) + '</td><td class="n">' + rub(s.grossProfit) + '</td></tr>').join('') + '</tbody></table>';
+      return h;
+    }
+  };
+  ed.refresh = () => ed.calc();
+  return ed;
+}
+
+/* ================= INGREDIENTS ================= */
+const IF = { q: '', cat: '' };
+VIEWS.ingredients = {
+  render() {
+    return '<div class="top"><div><h1>Ingredients</h1><p>Purchase prices drive every calculation. A new price updates current recipes straight away; past sales keep the cost recorded on the day.</p></div><button class="btn pri" data-act="ing-new">Add ingredient</button></div>' +
+      '<div class="card"><div class="row" style="margin-bottom:12px"><input id="iq" type="search" placeholder="Search" value="' + esc(IF.q) + '" style="max-width:320px"><select id="icat" style="max-width:260px">' + opt('', 'All categories') + ING_CATS.map(c => opt(c, c, IF.cat === c)).join('') + '</select><span class="spacer"></span><span class="small muted" id="icount"></span></div><div id="ilist"></div></div>';
+  },
+  after() { const upd = () => { IF.q = $('#iq').value; IF.cat = $('#icat').value; $('#ilist').innerHTML = ingTable(); }; $('#iq').oninput = upd; $('#icat').onchange = upd; upd(); }
+};
+function ingTable() {
+  const q = IF.q.trim().toLowerCase(), all = liveIng();
+  const list = all.filter(i => (!q || (i.name + ' ' + (i.supplier || '') + ' ' + (i.notes || '')).toLowerCase().includes(q)) && (!IF.cat || i.category === IF.cat)).sort((a, b) => (a.group || a.name).localeCompare(b.group || b.name) || byName(a, b));
+  $('#icount') && ($('#icount').textContent = list.length + ' of ' + all.length);
+  if (!list.length) return '<div class="empty">Nothing found.</div>';
+  const groups = {}; all.forEach(i => { if (i.group) groups[i.group] = (groups[i.group] || 0) + 1; });
+  let lastG = null;
+  return '<div class="scroll"><table class="stack"><thead><tr><th>Ingredient</th><th>Category</th><th class="n">Bought</th><th class="n">Price paid</th><th class="n">Unit cost</th><th class="n">Price change</th><th class="n">Recipes</th></tr></thead><tbody>' +
+    list.map(i => { const c = E.ingredientCost(i); const ch = E.priceChange(i); const u = usage(i.id).length; let pre = '';
+      if (i.group && i.group !== lastG && groups[i.group] > 1) pre = '<tr><td colspan="7" style="background:var(--calc)"><b>' + esc(i.group) + '</b>: ' + groups[i.group] + ' purchase prices from the sheet <button class="btn sm" data-act="merge" data-g="' + esc(i.group) + '">Merge</button></td></tr>';
+      lastG = i.group || null;
+      return pre + '<tr class="click" data-act="ing-edit" data-id="' + esc(i.id) + '"><td><b>' + esc(i.name) + '</b>' + (i.supplier ? '<br><span class="small muted">' + esc(i.supplier) + '</span>' : '') + '</td><td>' + esc(i.category || '—') + '</td><td class="n">' + qtyf(num(i.purchaseQty), i.purchaseUnit) + '</td><td class="n">' + rub(num(i.purchasePrice)) + '</td><td class="n">' + (c.ok ? rubg(c.effectiveCostPerBase) + '<span class="small muted">/' + per(c.baseUnit) + '</span>' : '<span class="tag bad">' + esc(c.errors[0].msg) + '</span>') + '</td><td class="n">' + (ch ? '<span class="tag ' + (ch.change > 0 ? 'bad' : 'ok') + '">' + (ch.change > 0 ? '+' : '') + pct(ch.change) + '</span>' : '<span class="muted small">—</span>') + '</td><td class="n">' + u + '</td></tr>'; }).join('') + '</tbody></table></div>';
+}
+function histTable(hist) {
+  return hist.length ? '<details style="margin-top:10px"><summary>Price history (' + hist.length + ')</summary><table><thead><tr><th>Date</th><th class="n">Bought</th><th class="n">Paid</th><th class="n">Per unit</th><th>Source</th></tr></thead><tbody>' + hist.map(h => { const c = E.ingredientCost(h); return '<tr><td>' + fdate(h.date) + '</td><td class="n">' + qtyf(num(h.purchaseQty), h.purchaseUnit) + '</td><td class="n">' + rub(num(h.purchasePrice)) + '</td><td class="n">' + (c.ok ? rubg(c.costPerBase) : '—') + '</td><td class="small">' + esc(h.source || '') + '</td></tr>'; }).join('') + '</tbody></table></details>' : '';
+}
+function saveItem(i, o, isNew, afterSave, what) {
+  const changed = isNew || num(i.purchaseQty) !== o.purchaseQty || num(i.purchasePrice) !== o.purchasePrice || i.purchaseUnit !== o.purchaseUnit;
+  const n = Object.assign(i, o, { name: o.name.trim(), modified: new Date().toISOString() }); if (isNew) n.created = n.modified;
+  if (changed) n.history = (n.history || []).concat([{ date: o.purchaseDate || today(), purchaseQty: o.purchaseQty, purchaseUnit: o.purchaseUnit, purchasePrice: o.purchasePrice, source: 'Entered in the app' }]);
+  return put('ing', n).then(() => { closeDlg(); toast(isNew ? what + ' added' : changed ? 'Price updated; recipes recalculated' : 'Saved'); afterSave && afterSave(n); });
+}
+function delItem(i, used, what) {
+  confirmDlg('Delete "' + i.name + '"?', used.length ? '<div class="msg err">Used in: ' + used.map(r => esc(r.name)).join(', ') + '. Their costing will be incomplete until you replace it.</div>' : 'The ' + what + ' moves to the bin; you can restore it in Settings.', 'Delete', () => put('ing', Object.assign(clone(S.ing[i.id]), { deleted: true, deletedAt: new Date().toISOString() })).then(() => toast('Moved to the bin')), true);
+}
+function ingDialog(id, afterSave) {
+  const isNew = !id; const i = isNew ? { id: uid('i'), kind: 'ingredient', name: '', category: 'Dry goods', supplier: '', purchaseQty: null, purchaseUnit: 'g', purchasePrice: null, purchaseDate: today(), wastagePct: null, gramsPerUnit: null, densityGPerMl: null, notes: '', history: [], deleted: false } : clone(S.ing[id]);
+  if (i.kind === 'packaging') return packDialog(id, afterSave);
+  const used = isNew ? [] : usage(i.id);
+  openDlg('<h2>' + (isNew ? 'New ingredient' : esc(i.name)) + '</h2>' + legend + '<form id="ingF"><div class="fields">' +
+    fld('Name *', 'name="name" required value="' + esc(i.name) + '"') +
+    '<label class="f"><span>Category</span><select name="category">' + ING_CATS.concat(i.category && !ING_CATS.includes(i.category) ? [i.category] : []).map(c => opt(c, c, i.category === c)).join('') + '</select></label>' +
+    fld('Supplier', 'name="supplier" value="' + esc(i.supplier) + '"') +
+    fld('Quantity bought *', 'name="purchaseQty" inputmode="decimal" value="' + esc(numOut(num(i.purchaseQty))) + '"') +
+    '<label class="f"><span>Unit bought</span><select name="purchaseUnit">' + Object.keys(E.UNITS).map(u => opt(u, E.UNITS[u].label, i.purchaseUnit === u)).join('') + '</select></label>' +
+    fld('Price paid, ₽ *', 'name="purchasePrice" inputmode="decimal" value="' + esc(numOut(num(i.purchasePrice))) + '"') +
+    fld('Purchase date', 'name="purchaseDate" type="date" value="' + esc(i.purchaseDate || '') + '"') +
+    fld('Wastage, %', 'name="wastagePct" inputmode="decimal" value="' + esc(numOut(num(i.wastagePct))) + '"', 'peel and trim; the cost is spread over the usable weight') +
+    fld('Weight of 1 piece, g', 'name="gramsPerUnit" inputmode="decimal" value="' + esc(numOut(num(i.gramsPerUnit))) + '"', 'for items bought by the piece: eggs, bananas') +
+    fld('Density, g/ml', 'name="densityGPerMl" inputmode="decimal" value="' + esc(numOut(num(i.densityGPerMl))) + '"', 'only to convert ml ↔ g') +
+    '</div><div class="fields" style="margin-top:12px" id="ingCalc"></div>' +
+    '<label class="f" style="margin-top:12px"><span>Notes</span><textarea name="notes">' + esc(i.notes) + '</textarea></label>' +
+    (used.length ? '<p class="small muted">Used in: ' + used.map(r => esc(r.name)).join(', ') + '. A new price changes their cost straight away.</p>' : '') +
+    histTable((i.history || []).slice().reverse()) +
+    '<div class="row" style="margin-top:18px">' + (!isNew ? '<button type="button" class="btn warn" id="ingDel">Delete</button>' : '') + '<span class="spacer"></span><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Save</button></div></form>', () => {
+      const f = $('#ingF');
+      const read = () => { const o = Object.fromEntries(new FormData(f)); ['purchaseQty', 'purchasePrice', 'wastagePct', 'gramsPerUnit', 'densityGPerMl'].forEach(k => o[k] = num(o[k])); return o; };
+      const calc = () => { const o = Object.assign({}, i, read()); const c = E.ingredientCost(o); const bu = per(E.baseUnitOf(o.purchaseUnit));
+        $('#ingCalc').innerHTML = out('Normalised', c.ok ? nf(3, 0).format(c.baseQty) + ' ' + (bu === 'pc' ? 'pcs' : bu) : '—') + out('Cost per 1 ' + bu, c.ok ? rubg(c.costPerBase) : '—') + out('After wastage', c.ok ? rubg(c.effectiveCostPerBase) : '—') + (c.ok ? '' : '<div style="grid-column:1/-1">' + msgs(c.errors, 'err') + '</div>'); };
+      f.oninput = calc; calc();
+      f.onsubmit = e => { e.preventDefault(); const o = read();
+        if (!o.name.trim()) return toast('Enter a name', 1);
+        const test = E.ingredientCost(Object.assign({}, i, o)); if (!test.ok) return toast(test.errors[0].msg, 1);
+        if ([o.gramsPerUnit, o.densityGPerMl].some(v => v !== null && !(v > 0))) return toast('Piece weight and density must be more than zero', 1);
+        saveItem(i, o, isNew, afterSave, 'Ingredient'); };
+      const del = $('#ingDel'); if (del) del.onclick = () => delItem(i, used, 'ingredient');
+    });
+}
+function mergeDialog(group) {
+  const vars = liveIng().filter(i => i.group === group);
+  openDlg('<h2>Merge "' + esc(group) + '"</h2><p>The sheet bought this product at different prices. Choose the purchase that becomes the current price. Every recipe will use it; the other variants go to the bin (you can restore them).</p><form id="mF">' +
+    vars.map((v, k) => { const c = E.ingredientCost(v); return '<label class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><input type="radio" name="keep" value="' + esc(v.id) + '"' + (k === 0 ? ' checked' : '') + ' style="width:20px;min-height:20px"><span>' + qtyf(num(v.purchaseQty), v.purchaseUnit) + ' for ' + rub(num(v.purchasePrice)) + ': ' + (c.ok ? rubg(c.costPerBase) + ' per unit' : 'no price') + '<br><span class="small muted">in recipes: ' + (usage(v.id).map(r => esc(r.name)).join(', ') || '—') + '</span></span></label>'; }).join('') +
+    '<div id="mPrev" class="small" style="margin-top:10px"></div><div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Merge</button></div></form>', () => {
+      const f = $('#mF');
+      const plan = () => { const keep = new FormData(f).get('keep'); const ids = vars.map(v => v.id).filter(x => x !== keep);
+        const recs = live(S.rec).filter(r => (r.lines || []).some(l => ids.includes(l.refId)));
+        const ch = recs.map(r => { const r2 = clone(r); r2.lines.forEach(l => { if (l.kind !== 'recipe' && ids.includes(l.refId)) l.refId = keep; }); return { r, r2, a: E.calcRecipe(r, ctx()), b: E.calcRecipe(r2, ctx()) }; });
+        $('#mPrev').innerHTML = ch.length ? '<b>Change in ingredient cost per batch:</b><br>' + ch.map(x => esc(x.r.name) + ': ' + rub(x.a.ingredientCost) + ' → ' + rub(x.b.ingredientCost)).join('<br>') : 'No recipe changes.'; return { keep, ids, ch }; };
+      f.onchange = plan; plan();
+      f.onsubmit = async e => { e.preventDefault(); const p = plan(); const now = new Date().toISOString();
+        for (const x of p.ch) await put('rec', Object.assign(x.r2, { modified: now, version: (x.r2.version || 1) + 1 }));
+        const k = clone(S.ing[p.keep]); k.name = group; k.group = null; k.notes = (k.notes || '') + '\nMerged with: ' + p.ids.map(x => S.ing[x].name).join('; '); await put('ing', k);
+        for (const id of p.ids) await put('ing', Object.assign(clone(S.ing[id]), { deleted: true, deletedAt: now, mergedInto: p.keep }));
+        closeDlg(); toast('Merged'); };
+    });
+}
+
+/* ================= PACKAGING ================= */
+VIEWS.packaging = {
+  render() {
+    const list = livePack().sort(byName);
+    return '<div class="top"><div><h1>Packaging</h1><p>Enter what you paid for a whole pack and how many units were in it. The cost per unit is worked out for you and used in every recipe that lists the item.</p></div><button class="btn pri" data-act="pack-new">Add packaging item</button></div>' +
+      '<div class="card">' + (list.length ? '<div class="scroll"><table class="stack"><thead><tr><th>Packaging item</th><th class="n">Total cost</th><th class="n">Units bought</th><th class="n">Cost per unit</th><th class="n">Price change</th><th>Used in (units per item sold)</th></tr></thead><tbody>' +
+        list.map(p => { const c = E.ingredientCost(p), ch = E.priceChange(p); const used = live(S.rec).filter(r => (r.packaging || []).some(x => x.refId === p.id));
+          return '<tr class="click" data-act="ing-edit" data-id="' + esc(p.id) + '"><td><b>' + esc(p.name) + '</b>' + (p.supplier ? '<br><span class="small muted">' + esc(p.supplier) + '</span>' : '') + '</td><td class="n">' + rub(num(p.purchasePrice)) + '</td><td class="n">' + (isNum(num(p.purchaseQty)) ? nf(0, 0).format(num(p.purchaseQty)) : '—') + '</td><td class="n">' + (c.ok ? '<b>' + rub(c.effectiveCostPerBase, 4) + '</b>' : '<span class="tag bad">' + esc(c.errors[0].msg) + '</span>') + '</td><td class="n">' + (ch ? '<span class="tag ' + (ch.change > 0 ? 'bad' : 'ok') + '">' + (ch.change > 0 ? '+' : '') + pct(ch.change) + '</span>' : '<span class="muted small">—</span>') + '</td><td class="small">' + (used.map(r => esc(r.name) + ' (' + r.packaging.filter(x => x.refId === p.id).map(x => numOut(num(x.unitsPerItem))).join('+') + ')').join(', ') || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">No packaging items yet. Add containers, jars, lids, boxes, capsules or bags.</div>') + '</div>';
+  }
+};
+function packDialog(id, afterSave) {
+  const isNew = !id; const i = isNew ? { id: uid('p'), kind: 'packaging', name: '', category: 'Packaging', supplier: '', purchaseQty: null, purchaseUnit: 'pcs', purchasePrice: null, purchaseDate: today(), notes: '', history: [], deleted: false } : clone(S.ing[id]);
+  const used = isNew ? [] : usage(i.id);
+  openDlg('<h2>' + (isNew ? 'New packaging item' : esc(i.name)) + '</h2>' + legend + '<form id="pkF"><div class="fields">' +
+    fld('Name *', 'name="name" required value="' + esc(i.name) + '"', 'e.g. 500 ml container, jar lid, gift box') +
+    fld('Supplier', 'name="supplier" value="' + esc(i.supplier) + '"') +
+    fld('Total cost of the purchase, ₽ *', 'name="purchasePrice" inputmode="decimal" value="' + esc(numOut(num(i.purchasePrice))) + '"') +
+    fld('Number of units purchased *', 'name="purchaseQty" inputmode="decimal" value="' + esc(numOut(num(i.purchaseQty))) + '"') +
+    fld('Purchase date', 'name="purchaseDate" type="date" value="' + esc(i.purchaseDate || '') + '"') +
+    '<div id="pkCalc" style="display:contents"></div></div>' +
+    '<p class="small muted">In each recipe you enter the units used per item sold (for example 1 jar + 1 lid, or 3 capsules). The app multiplies them by this cost per unit.</p>' +
+    '<label class="f" style="margin-top:12px"><span>Notes</span><textarea name="notes">' + esc(i.notes) + '</textarea></label>' +
+    (used.length ? '<p class="small muted">Used in: ' + used.map(r => esc(r.name)).join(', ') + '.</p>' : '') +
+    histTable((i.history || []).slice().reverse()) +
+    '<div class="row" style="margin-top:18px">' + (!isNew ? '<button type="button" class="btn warn" id="pkDel">Delete</button>' : '') + '<span class="spacer"></span><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Save</button></div></form>', () => {
+      const f = $('#pkF');
+      const read = () => { const o = Object.fromEntries(new FormData(f)); o.purchaseQty = num(o.purchaseQty); o.purchasePrice = num(o.purchasePrice); o.purchaseUnit = 'pcs'; o.kind = 'packaging'; o.category = 'Packaging'; return o; };
+      const calc = () => { const c = E.ingredientCost(Object.assign({}, i, read())); $('#pkCalc').innerHTML = out('Cost per unit', c.ok ? rub(c.costPerBase, 4) : '—') + (c.ok ? '' : '<div style="grid-column:1/-1">' + msgs(c.errors, 'err') + '</div>'); };
+      f.oninput = calc; calc();
+      f.onsubmit = e => { e.preventDefault(); const o = read();
+        if (!o.name.trim()) return toast('Enter a name', 1);
+        const test = E.ingredientCost(Object.assign({}, i, o)); if (!test.ok) return toast(test.errors[0].msg, 1);
+        saveItem(i, o, isNew, afterSave, 'Packaging item'); };
+      const del = $('#pkDel'); if (del) del.onclick = () => delItem(i, used, 'packaging item');
+    });
+}
+
+/* ================= PRICE CALCULATOR ================= */
+const PC = { src: '', cost: null, pack: null, weight: 500, method: 'margin', value: null, round: 'step10', dir: 'nearest', scen: '30, 35, 40, 45, 50, 55, 60, 65, 70, 75' };
+VIEWS.pricing = {
+  render() {
+    if (PC.value === null) PC.value = S.settings.defaultMargin;
+    const recs = live(S.rec).filter(r => !r.archived).sort(byName);
+    return '<div class="top"><div><h1>Price calculator</h1><p>Price any pack size by margin or markup, packaging included, like the calculators in the sheet tabs but with input checks.</p></div></div>' + legend +
+      '<div class="split"><div class="card"><div class="fields"><label class="f"><span>Cost from</span><select id="pcSrc">' + opt('', 'Enter cost per gram by hand', !PC.src) + recs.map(r => opt(r.id, r.name, PC.src === r.id)).join('') + '</select></label>' +
+      '<div id="pcCost" style="display:contents"></div>' + fld('Selling weight, g', 'id="pcW" inputmode="decimal" value="' + esc(numOut(PC.weight)) + '"', 'weight of the pack you sell') + '</div>' +
+      '<div class="seg" style="margin:16px 0 12px"><button data-act="pc-m" data-m="margin" class="' + (PC.method === 'margin' ? 'on' : '') + '">By margin</button><button data-act="pc-m" data-m="markup" class="' + (PC.method === 'markup' ? 'on' : '') + '">By markup</button></div>' +
+      '<div class="fields">' + fld(PC.method === 'margin' ? 'Target gross margin, %' : 'Target markup, %', 'id="pcV" inputmode="decimal" value="' + esc(pctOut(PC.value)) + '"', '<span id="pcEq"></span>') +
+      '<label class="f"><span>Rounding</span><select id="pcR">' + [['none', 'No rounding'], ['step1', 'To ₽1'], ['step5', 'To ₽5'], ['step10', 'To ₽10'], ['step50', 'To ₽50']].map(([v, l]) => opt(v, l, PC.round === v)).join('') + '</select></label>' +
+      '<label class="f"><span>Direction</span><select id="pcD">' + opt('nearest', 'nearest', PC.dir === 'nearest') + opt('up', 'up', PC.dir === 'up') + opt('down', 'down', PC.dir === 'down') + '</select></label></div>' +
+      '<div id="pcOut" style="margin-top:16px"></div></div>' +
+      '<div class="grid"><div class="card"><h2>Compare margins</h2>' + fld('Target margins, %', 'id="pcS" value="' + esc(PC.scen) + '"', 'separate with commas or spaces') + '<div id="pcScen" style="margin-top:12px"></div></div>' +
+      '<div class="card"><h2>Price positioning</h2><p class="small muted">From the "Target Chart" tab of your sheet.</p>' + ((S.settings.positioning || []).length ? '<table><thead><tr><th>Positioning</th><th class="n">Margin</th><th class="n">Markup</th></tr></thead><tbody>' + S.settings.positioning.map(p => '<tr><td>' + esc(p.label) + '</td><td class="n">' + esc(p.margin) + '</td><td class="n">' + esc(p.markup) + '</td></tr>').join('') + '</tbody></table>' : '<p class="muted">Not set.</p>') + '</div></div></div>';
+  },
+  after() {
+    const upd = () => {
+      PC.src = $('#pcSrc').value; PC.weight = num($('#pcW').value); PC.value = pctIn($('#pcV').value); PC.round = $('#pcR').value; PC.dir = $('#pcD').value; PC.scen = $('#pcS').value;
+      let cpg = null, pack = null, note = '';
+      if (PC.src) { const a = analyze(S.rec[PC.src]); cpg = a.c.costPerGram; pack = a.c.packagingPerItem; $('#pcCost').innerHTML = out('Product cost per gram', rubg(cpg)) + out('Packaging per pack', rub(pack), 'from the recipe'); if (!a.c.ok) note = msgs(a.c.errors, 'err'); }
+      else { if (!$('#pcC')) { $('#pcCost').innerHTML = fld('Product cost per gram, ₽', 'id="pcC" inputmode="decimal" value="' + esc(numOut(PC.cost)) + '"') + fld('Packaging per pack, ₽', 'id="pcP" inputmode="decimal" value="' + esc(numOut(PC.pack)) + '"', 'container, lid, label…'); $('#pcC').oninput = upd; $('#pcP').oninput = upd; }
+        PC.cost = num($('#pcC').value); PC.pack = num($('#pcP').value); cpg = PC.cost; pack = PC.pack; }
+      $('#pcEq').textContent = PC.method === 'margin' ? 'Equals a markup of ' + pct(E.marginToMarkup(PC.value)) : 'Equals a margin of ' + pct(E.markupToMargin(PC.value));
+      const w = PC.weight; let h = note;
+      if (!(w > 0)) { h += msgs(['Enter a selling weight above zero'], 'err'); $('#pcScen').innerHTML = ''; }
+      else if (isNum(pack) && pack < 0) { h += msgs(['Packaging cannot be negative'], 'err'); $('#pcScen').innerHTML = ''; }
+      else {
+        const prod = isNum(cpg) ? cpg * w : null, pk = isNum(pack) ? pack : 0;
+        const cost = isNum(prod) ? prod + pk : null;
+        const p = E.priceFromCost(cost, PC.method, PC.value);
+        const rule = PC.round === 'none' ? { mode: 'none' } : { mode: 'step', step: +PC.round.slice(4), dir: PC.dir };
+        h += msgs(p.errors, 'err') + msgs(p.warnings, 'warn');
+        if (p.ok) { const fin = E.roundPrice(p.price, rule), an = E.analyzePrice(cost, fin);
+          h += '<div class="price-hero"><small>Price for ' + g(w) + '</small><div class="big">' + rub(fin) + '</div><small>exact ' + rub(p.price) + '</small></div><dl class="res"><dt>Product cost of ' + g(w) + '</dt><dd>' + rub(prod) + '</dd><dt>Packaging</dt><dd>' + rub(pk) + '</dd><dt><b>Total cost</b></dt><dd><b>' + rub(cost) + '</b></dd><dt>Gross profit</dt><dd>' + rub(an.grossProfit) + '</dd><dt>Actual margin</dt><dd>' + pct(an.margin) + '</dd><dt>Actual markup</dt><dd>' + pct(an.markup) + '</dd><dt>Price per kg</dt><dd>' + rub(fin / w * 1000) + '</dd></dl>'; }
+        const ms = PC.scen.split(/[\s,;]+/).map(x => pctIn(x)).filter(x => isNum(x));
+        $('#pcScen').innerHTML = cost ? '<table class="stack"><thead><tr><th>Margin</th><th class="n">Markup</th><th class="n">Exact price</th><th class="n">Rounded</th><th class="n">Profit</th></tr></thead><tbody>' + ms.map(m => { const pp = E.priceFromCost(cost, 'margin', m); if (!pp.ok) return '<tr><td>' + pct(m, 0) + '</td><td colspan="4">' + esc(pp.errors[0].msg) + '</td></tr>'; const f = E.roundPrice(pp.price, rule); return '<tr><td>' + pct(m, 0) + '</td><td class="n">' + pct(pp.markup, 0) + '</td><td class="n">' + rub(pp.price) + '</td><td class="n"><b>' + rub(f) + '</b></td><td class="n">' + rub(f - cost) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">A cost is needed.</p>';
+      }
+      $('#pcOut').innerHTML = h;
+    };
+    ['#pcSrc', '#pcW', '#pcV', '#pcR', '#pcD', '#pcS'].forEach(s => { $(s).oninput = upd; $(s).onchange = upd; });
+    upd();
+  }
+};
+
+/* ================= ANALYSIS ================= */
+const AN = { shock: 10 };
+VIEWS.analytics = {
+  render() {
+    const A = live(S.rec).filter(r => !r.archived).sort(byName).map(r => analyze(r));
+    const ok = A.filter(a => a.c.ok && a.pr.ok && isNum(a.pr.costPortion));
+    const byCost = ok.slice().sort((a, b) => b.c.totalBatchCost - a.c.totalBatchCost);
+    const byProd = E.aggregateSales(live(S.sales), s => (S.rec[s.recipeId] ? S.rec[s.recipeId].name : s.productName));
+    const packShare = ok.filter(a => a.c.packagingPerItem > 0).map(a => ({ a, s: a.c.packagingPerItem / a.pr.costPortion })).sort((x, y) => y.s - x.s);
+    return '<div class="top"><div><h1>Analysis</h1><p>Advice for each recipe, sensitivity to price rises, packaging share and actual sales.</p></div><button class="btn" data-act="xlsx">Export to Excel</button></div>' +
+      '<div class="card" style="margin-bottom:16px"><h2>If ingredient and packaging prices rise</h2><div class="row"><label class="f" style="max-width:220px"><span>Price change, %</span><input id="shock" inputmode="decimal" value="' + esc(AN.shock) + '"></label><p class="small muted" style="flex:1">Every ingredient and packaging price is changed by this amount. Selling prices stay as they are (current, or recommended where none is recorded).</p></div><div id="shockOut"></div></div>' +
+      '<div class="card" style="margin-bottom:16px"><h2>Advice by recipe</h2><div id="recs">' + A.map(a => { const sens = a.c.ok && a.pr.ok ? E.sensitivity(a.r, ctx(), 0.1, a.pr.current ? a.pr.current.price : a.pr.finalPortion) : null; const as = E.assess(a.c, a.pr, Object.assign(asOpts(), { sens }));
+        return '<details style="border-bottom:1px solid var(--line);padding:8px 0"><summary><span class="row" style="display:inline-flex;gap:10px"><b>' + esc(a.r.name) + '</b>' + levelTag(as.level) + '<span class="muted small">' + esc(as.title) + '</span></span></summary><ul>' + as.points.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' +
+          (a.pr.ok && isNum(a.pr.costPortion) ? '<p class="small">Prices for 30 / 40 / 50 / 60 % margin: ' + E.scenarioTable(a.pr.costPortion, [0.3, 0.4, 0.5, 0.6]).map(s => rub(s.price)).join(' / ') + '</p>' : '') + '<a href="#recipe-' + esc(a.r.id) + '">Open recipe</a></details>'; }).join('') + '</div></div>' +
+      '<div class="grid g2"><div class="card"><h2>Most expensive batches</h2>' + (byCost.length ? bars(byCost.map(a => ({ l: a.r.name, v: a.c.totalBatchCost, t: rub(a.c.totalBatchCost, 0) }))) + '<p class="small muted">Cost of one batch, packaging included.</p>' : '<p class="muted">No data</p>') + '</div>' +
+      '<div class="card"><h2>Gross profit per item</h2>' + (ok.length ? bars(ok.slice().sort((a, b) => (b.pr.current ? b.pr.current.grossProfit : b.pr.gpPortion) - (a.pr.current ? a.pr.current.grossProfit : a.pr.gpPortion)).map(a => { const v = a.pr.current ? a.pr.current.grossProfit : a.pr.gpPortion; return { l: a.r.name, v: Math.max(0, v), t: rub(v) + ' / ' + rub(a.pr.gpBatch, 0) + ' per batch' }; })) + '<p class="small muted">At the current price if known, otherwise the recommended price.</p>' : '<p class="muted">No data</p>') + '</div>' +
+      '<div class="card"><h2>Packaging share of item cost</h2>' + (packShare.length ? bars(packShare.map(x => ({ l: x.a.r.name, v: x.s, t: pct(x.s, 0) + ' · ' + rub(x.a.c.packagingPerItem), c: 'o' })), { max: Math.max(...packShare.map(x => x.s)) }) : '<p class="muted">No recipe has packaging yet.</p>') + '</div>' +
+      '<div class="card"><h2>Actual sales by product</h2>' + (byProd.length ? '<div class="scroll"><table class="stack"><thead><tr><th>Product</th><th class="n">Sales</th><th class="n">Revenue</th><th class="n">Gross profit</th><th class="n">Margin</th></tr></thead><tbody>' + byProd.sort((a, b) => b.revenue - a.revenue).map(o => '<tr><td>' + esc(o.key) + '</td><td class="n">' + o.count + '</td><td class="n">' + rub(o.revenue, 0) + '</td><td class="n">' + rub(o.grossProfit, 0) + '</td><td class="n">' + pct(o.margin) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">The sales log is empty.</p>') + '</div>' +
+      '<div class="card"><h2>Purchase price changes</h2>' + (() => { const ups = live(S.ing).map(i => ({ i, ch: E.priceChange(i) })).filter(x => x.ch); return ups.length ? '<table class="stack"><thead><tr><th>Item</th><th class="n">Was</th><th class="n">Now</th><th class="n">Change</th><th class="n">Recipes</th></tr></thead><tbody>' + ups.sort((a, b) => b.ch.change - a.ch.change).map(x => '<tr><td>' + esc(x.i.name) + '</td><td class="n">' + rubg(x.ch.from) + '</td><td class="n">' + rubg(x.ch.to) + '</td><td class="n">' + pct(x.ch.change) + '</td><td class="n">' + usage(x.i.id).length + '</td></tr>').join('') + '</tbody></table>' : '<p class="muted">Price history starts with your first price update. The sheet had no purchase dates.</p>'; })() + '</div></div>';
+  },
+  after() {
+    const upd = () => { AN.shock = $('#shock').value; const s = pctIn(AN.shock);
+      if (!isNum(s) || s <= -1) { $('#shockOut').innerHTML = msgs(['Enter a percentage above −100'], 'err'); return; }
+      const rows = live(S.rec).filter(r => !r.archived).map(r => analyze(r)).filter(a => a.c.ok && a.pr.ok && isNum(a.pr.costPortion)).map(a => { const p = a.pr.current ? a.pr.current.price : a.pr.finalPortion; return { a, p, s: E.sensitivity(a.r, ctx(), s, p) }; }).filter(x => x.s);
+      $('#shockOut').innerHTML = '<div class="scroll"><table class="stack"><thead><tr><th>Recipe</th><th class="n">Item price</th><th class="n">Cost now</th><th class="n">Cost after</th><th class="n">Margin now</th><th class="n">Margin after</th><th class="n">Batch profit change</th></tr></thead><tbody>' + rows.sort((x, y) => (x.s.newMargin - x.s.baseMargin) - (y.s.newMargin - y.s.baseMargin)).map(x => '<tr><td>' + esc(x.a.r.name) + '</td><td class="n">' + rub(x.p) + '</td><td class="n">' + rub(x.s.basePortion) + '</td><td class="n">' + rub(x.s.newPortion) + '</td><td class="n">' + pct(x.s.baseMargin) + '</td><td class="n"' + (x.s.newMargin < 0 ? ' style="color:var(--accent)"' : '') + '>' + pct(x.s.newMargin) + '</td><td class="n">' + rub(-x.s.deltaBatch) + '</td></tr>').join('') + '</tbody></table></div>'; };
+    $('#shock').oninput = upd; upd();
+  }
+};
+
+/* ================= SALES LOG ================= */
+const SF = { rec: '', from: '', to: '' };
+VIEWS.sales = {
+  render() {
+    const recs = live(S.rec).sort(byName);
+    return '<div class="top"><div><h1>Sales log</h1><p>Each sale keeps the cost per gram and packaging cost of its day, so later price changes do not rewrite past sales.</p></div><button class="btn" data-act="xlsx">Export to Excel</button></div>' + legend +
+      '<div class="card" style="margin-bottom:16px"><h2>New sale</h2><form id="saleF"><div class="fields">' + fld('Date', 'name="date" type="date" value="' + today() + '" required') +
+      '<label class="f"><span>Product</span><select name="recipeId" required>' + opt('', '— choose —') + recs.map(r => opt(r.id, r.name)).join('') + '</select></label>' +
+      fld('Weight sold, g', 'name="weightG" inputmode="decimal" required') + fld('Items (packs) sold', 'name="items" inputmode="decimal"', 'blank: worked out from the item weight') + fld('Amount received, ₽', 'name="price" inputmode="decimal" required') + '<div id="saleCalc" style="display:contents"></div></div>' +
+      '<label class="f" style="margin-top:10px"><span>Note</span><input name="note"></label><button class="btn pri" style="margin-top:12px">Add sale</button></form></div>' +
+      '<div class="card"><div class="fields" style="margin-bottom:12px"><label class="f"><span>Product</span><select id="sfR">' + opt('', 'All') + recs.map(r => opt(r.id, r.name, SF.rec === r.id)).join('') + '</select></label>' + fld('From', 'id="sfF" type="date" value="' + esc(SF.from) + '"') + fld('To', 'id="sfT" type="date" value="' + esc(SF.to) + '"') + '</div><div id="salesOut"></div></div>';
+  },
+  after() {
+    const f = $('#saleF');
+    const calc = () => { const o = Object.fromEntries(new FormData(f)); const r = S.rec[o.recipeId]; const a = r ? analyze(r) : null; const c = a && a.c.ok ? a.c : null;
+      const w = num(o.weightG); let items = num(o.items); if (!(items > 0) && c && w > 0 && c.portionWeightG) items = Math.max(1, Math.round(w / c.portionWeightG));
+      const pk = c && isNum(c.packagingPerItem) && items > 0 ? c.packagingPerItem * items : (c && !c.packagingPerItem ? 0 : null);
+      const s = { weightG: w, costPerGram: c ? c.costPerGram : null, price: num(o.price), packagingCost: pk }; const fg = E.saleFigures(s);
+      $('#saleCalc').innerHTML = out('Product cost per gram today', rubg(s.costPerGram)) + out('Packaging', isNum(pk) ? rub(pk) + (items ? ' (' + nf(2, 0).format(items) + ' items)' : '') : '—') + out('Gross profit', fg.ok ? rub(fg.grossProfit) + ' · ' + pct(fg.margin) : '—') + (r && a && !a.c.ok ? '<div style="grid-column:1/-1">' + msgs(['The recipe cost is incomplete, so this sale will be saved without a cost.'], 'warn') + '</div>' : ''); return { o, s, items }; };
+    f.oninput = calc; calc();
+    f.onsubmit = async e => { e.preventDefault(); const { o, s, items } = calc();
+      if (!(s.weightG > 0)) return toast('Weight must be more than zero', 1); if (!(s.price >= 0)) return toast('The amount must be a number, zero or more', 1);
+      await put('sales', { id: uid('s'), date: o.date, recipeId: o.recipeId, productName: S.rec[o.recipeId].name, weightG: s.weightG, items: items || null, costPerGram: s.costPerGram, packagingCost: s.packagingCost, price: s.price, note: o.note, deleted: false, created: new Date().toISOString() });
+      toast('Sale added'); f.reset(); f.date.value = today(); calc(); list(); };
+    const list = () => { SF.rec = $('#sfR').value; SF.from = $('#sfF').value; SF.to = $('#sfT').value;
+      const L = live(S.sales).filter(s => (!SF.rec || s.recipeId === SF.rec) && (!SF.from || s.date >= SF.from) && (!SF.to || s.date <= SF.to)).sort((a, b) => b.date.localeCompare(a.date) || String(b.created).localeCompare(String(a.created)));
+      const mon = E.aggregateSales(L, s => s.date.slice(0, 7));
+      $('#salesOut').innerHTML = (mon.length ? '<h2>Monthly totals</h2><div class="scroll"><table class="stack"><thead><tr><th>Month</th><th class="n">Sales</th><th class="n">Weight</th><th class="n">Cost</th><th class="n">Revenue</th><th class="n">Gross profit</th><th class="n">Margin</th><th class="n">Markup</th></tr></thead><tbody>' + mon.map(m => '<tr><td>' + monthName(m.key) + '</td><td class="n">' + m.count + '</td><td class="n">' + g(m.weightG) + '</td><td class="n">' + rub(m.cost) + '</td><td class="n">' + rub(m.revenue) + '</td><td class="n"><b>' + rub(m.grossProfit) + '</b></td><td class="n">' + pct(m.margin) + '</td><td class="n">' + pct(m.markup) + '</td></tr>').join('') + '</tbody></table></div>' : '') +
+        '<h2 style="margin-top:18px">Sales (' + L.length + ')</h2>' + (L.length ? '<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Product</th><th class="n">Weight</th><th class="n">Cost/g</th><th class="n">Packaging</th><th class="n">Total cost</th><th class="n">Received</th><th class="n">Profit</th><th class="n">Margin</th><th></th></tr></thead><tbody>' + L.map(s => { const fg = E.saleFigures(s); return '<tr><td>' + fdate(s.date) + '</td><td>' + esc(S.rec[s.recipeId] ? S.rec[s.recipeId].name : s.productName) + (s.note ? '<br><span class="small muted">' + esc(s.note) + '</span>' : '') + '</td><td class="n">' + g(num(s.weightG)) + '</td><td class="n">' + rubg(num(s.costPerGram)) + '</td><td class="n">' + (isNum(num(s.packagingCost)) ? rub(num(s.packagingCost)) : '—') + '</td><td class="n">' + rub(fg.cost) + '</td><td class="n">' + rub(num(s.price)) + '</td><td class="n">' + rub(fg.grossProfit) + '</td><td class="n">' + (fg.ok ? pct(fg.margin) : '<span class="tag bad">no cost</span>') + '</td><td><button class="link" data-act="sale-del" data-id="' + esc(s.id) + '" aria-label="Delete sale">✕</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">No sales.</div>'); };
+    ['#sfR', '#sfF', '#sfT'].forEach(s => $(s).onchange = list); list();
+  }
+};
+
+/* ================= SHEET AUDIT ================= */
+const RECON_NOTES = {
+  'cutlets': 'Fixed. The Cost Price Sheet row for Cutlets pointed at Soup!G9 instead of the Cutlet tab, so it showed ₽0.2532/g.',
+  'chicken-pineapple': 'Fixed. The sheet\'s weight total =SUM(E3:Z12) also added the cost columns, so weight was 3,535 g instead of about 2,445 g and cost per gram 31 % too low.',
+  'chocolate-muffins': 'Fixed. The sheet\'s totals =SUM(E3:E6) and =SUM(F3:F6) counted only 4 of 10 ingredients (no cocoa, flour, chocolate, chips, baking powder or packaging).',
+  'tomato-sauce': 'Zucchini has no price in the sheet (counted as ₽0). The app will not cost this recipe until you enter the price.',
+  'chocolate-combo': 'The sheet added the gift box as a typed ₽51 and divided by weight. The app counts 6 capsules and 1 box per combo as packaging.',
+  'raspberry-chocolates': 'Packaging is now 3 capsules per item sold; the sheet counted one capsule per batch and added it to the weight as 1 g.',
+  'truffles': 'Packaging is now 3 capsules per item sold; the sheet counted one capsule per batch and added it to the weight as 1 g.',
+  'liver-paste': 'Jar and lid are now counted per jar sold; the sheet counted one of each per batch.',
+  'lasagna': 'Fixed. Bolognese now comes from your Bolognese recipe instead of a typed purchase (800 g for ₽395).',
+  'syrniki': 'The sheet added 2 eggs and the container to the weight as 3 g. Eggs are now 55 g each.',
+  'banana-bread': 'The sheet added 2 eggs to the weight as 2 g. Eggs are now 55 g each.', 'carrot-bread': 'The sheet added 3 eggs and the container to the weight as 4 g. Eggs are now 55 g each.'
+};
+VIEWS.audit = {
+  render() {
+    const recs = live(S.rec).filter(r => r.sheet);
+    return '<div class="top"><div><h1>Sheet audit: "Домашняя Еда"</h1><p>What the sheet contained, which errors were found and fixed, and how its figures compare with the app.</p></div></div>' +
+      '<div class="grid g2" style="margin-bottom:16px"><div class="card"><h2>How the sheet works</h2><ul class="small"><li><b>One tab per recipe</b>: ingredient, weight bought, price paid, cost per gram = price ÷ weight, weight used, cost = weight used × cost per gram. "Cost per Gram" = recipe cost ÷ total weight used.</li><li><b>Gross Margin Calculator</b>: target margin and "Selling Weight", the weight of the pack being priced. Price = cost ÷ (1 − margin). The formula is correct.</li><li><b>Markup Calculator</b>: a second "Selling Weight" (mostly a template 500 g). Price = cost × (1 + markup). The formula is correct.</li><li>The "1 Kilogram" / "Half Kilogram" cells under "Cost per Gram" are <b>selling prices</b> per kg and per 500 g from the margin calculator, not costs.</li><li><b>Cost Price Sheet</b>: cost per 1 g / 500 g / 1 kg by recipe. <b>Daily Sales</b>: sales with a hand-typed cost per gram. <b>Monthly Sales</b>: an August 2026 total, typed by hand. <b>Target Chart</b>: margin and markup guide (its conversions are correct).</li></ul></div>' +
+      '<div class="card"><h2>Errors found, and what the app does</h2><ul class="ins small">' + [
+        ['bad', 'Cost Price Sheet: "Cutlets" points at Soup!G9 and shows ₽0.2532/g instead of ₽0.3940/g (36 % too low). Fixed: every cost is calculated from the recipe itself.'],
+        ['bad', 'Chocolate Muffins: totals count only rows 3–6, giving ₽0.173/g instead of about ₽0.54/g. At ₽311.53 for 270 g the real margin is about 53 %, not 85 %. Fixed.'],
+        ['bad', 'Chicken with Pineapple: the weight total includes the cost columns, giving ₽0.308/g instead of about ₽0.444/g. Fixed.'],
+        ['bad', 'Monthly Sales: gross profit is typed by hand and is not revenue − cost (total ₽4,546.56 vs ₽4,238.27; Syrniki 858.31 vs 736.16; Cutlets 805 vs 617.82). Fixed: monthly totals are calculated from the sales log.'],
+        ['bad', 'Packaging was entered as one container per batch although each batch sells as several packs. Fixed: packaging is counted per item sold (total cost ÷ units bought × units per item).'],
+        ['', 'Daily Sales: the cost per gram is typed by hand and often differs from the recipe tabs (peppers 0.29 vs 0.41; tomato sauce 0.38 / 0.15 / 0.10 vs 0.08). Fixed: imported sales use the corrected recipe cost; the typed figure is kept in each sale\'s note. Two sales were recorded at cost. Empty rows gave #DIV/0!.'],
+        ['', 'Lasagna: Bolognese was entered as a bought item (800 g for ₽395), not linked to the Bolognese tab. Fixed: it now uses your Bolognese recipe.'],
+        ['', 'Tomato Sauce: zucchini has no price, so it counted as ₽0. Not fixable without the real price: the app flags the recipe until you enter it.'],
+        ['', 'Cost per gram divides by raw weight, so cooking loss is ignored, and pieces (eggs, packaging) were added as grams. The app keeps raw weight as the finished weight until you weigh a cooked batch, and flags it.'],
+        ['', 'Chocolate tabs: piece weights (28 g / 25 g), "3 pieces" and box prices 272/5 and 255/5 are typed into formulas. Truffles has a stray formula in I18 (810.44 + 360.63 − I15). The app uses item weights and packaging items instead.'],
+        ['', '"Purchased Weight" and "Price Paid" totals add up different products and mean nothing; in Banana/Carrot Bread and Muffins they are also incomplete. Not used.'],
+        ['', 'Extra 4 is an untitled liver recipe (imported as "Untitled liver recipe"); Extra 5 is a nameless copy of Lasagna (not imported). The sheet has no labour, energy or overhead: add them under Other costs if you want them in the price.']
+      ].map(([c, t]) => '<li class="' + c + '">' + esc(t) + '</li>').join('') + '</ul></div></div>' +
+      '<div class="card" style="margin-bottom:16px"><h2>How the data was brought across</h2><ul class="small"><li>Each purchase in the sheet became an ingredient in English. Where the same product was bought at different prices (milk, butter, onion…) there are several variants with the price in the name, so the recipe costs match the sheet. "Merge" on the Ingredients page keeps one current price.</li><li>Recipe names are in Russian; the sheet tab name is in each recipe\'s description. Categories were assigned by the app; change them as you like.</li><li>Containers, jars, lids, capsules and the gift box are on the Packaging page with total cost and units bought, and each recipe lists units per item sold.</li><li>The sheet has no finished (cooked) weights, so each recipe uses the raw weight for now and is marked "finished weight not weighed".</li><li>The selling weight and margin from each Gross Margin Calculator became the recipe\'s item weight and target margin. Prices round to ₽10.</li><li>Daily Sales became the sales log. Packs per sale were estimated from the weight; edit a sale if that is wrong.</li></ul></div>' +
+      '<div class="card"><h2>Cost per gram: sheet vs app</h2>' + (recs.length ? '<div class="scroll"><table class="stack"><thead><tr><th>Recipe</th><th class="n">Recipe tab</th><th class="n">Cost Price Sheet</th><th class="n">App</th><th class="n">Difference</th><th>Why</th></tr></thead><tbody>' + recs.sort(byName).map(r => { const a = analyze(r); const sh = r.sheet.costPerGram; const ap = a.c.costPerGram; const d = isNum(ap) && isNum(sh) && sh ? ap / sh - 1 : null;
+        return '<tr><td><a href="#recipe-' + esc(r.id) + '">' + esc(r.name) + '</a><br><span class="small muted">tab "' + esc(r.sheet.tab) + '"</span></td><td class="n">' + rubg(sh) + '</td><td class="n">' + rubg(r.sheet.costPriceSheet) + '</td><td class="n"><b>' + rubg(ap) + '</b></td><td class="n">' + (isNum(d) ? '<span class="tag ' + (Math.abs(d) > 0.05 ? 'bad' : 'ok') + '">' + (d > 0 ? '+' : '') + pct(d) + '</span>' : '—') + '</td><td class="small">' + esc(RECON_NOTES[r.id] || (isNum(d) && Math.abs(d) < 0.002 ? 'Matches.' : 'Small difference: packaging is no longer added to the weight or the product cost; it is counted per item instead.')) + '</td></tr>'; }).join('') + '</tbody></table></div><p class="small muted">The app\'s cost per gram is the product only. Packaging is added per item on top, so item costs are higher than the sheet\'s where several packs come from one batch.</p>' : '<p class="muted">No sheet data on this device.</p>') + '</div>';
+  }
+};
+
+/* ================= SETTINGS ================= */
+VIEWS.settings = {
+  render() {
+    const st = S.settings, r = st.rounding || {};
+    const trash = [].concat(Object.values(S.ing).filter(x => x.deleted).map(x => ['ing', x, x.kind === 'packaging' ? 'Packaging' : 'Ingredient']), Object.values(S.rec).filter(x => x.deleted).map(x => ['rec', x, 'Recipe']), Object.values(S.sales).filter(x => x.deleted).map(x => ['sales', x, 'Sale']));
+    return '<div class="top"><div><h1>Settings & backup</h1><p>Defaults, Excel export, backups, the bin and a calculation self-test.</p></div></div><div class="grid g2">' +
+      '<div class="card"><h2>Where your data is</h2><p>Everything is stored <b>only on this device</b>, inside this app\'s storage in the browser. Nothing is uploaded: there is no account and no cloud copy. Another phone or tablet will not see this data unless you move a backup file to it.</p><p class="small muted">' + (S.mode === 'idb' ? 'Storage: IndexedDB.' : 'Storage: localStorage.') + (S.persisted ? ' The browser has granted persistent storage.' : ' Persistent storage was not granted, so the browser may clear it if the device runs low on space.') + (S.savedAt ? ' Last saved ' + esc(new Date(S.savedAt).toLocaleString('en-GB')) + '.' : '') + '</p><p class="msg warn">Uninstalling the app or clearing the browser\'s site data deletes it. Download a backup every week and keep it somewhere safe.</p>' +
+      '<div class="row"><button class="btn pri" data-act="backup">Download backup (.json)</button><label class="btn">Restore or load data file<input type="file" accept=".json,application/json" data-restore hidden></label></div></div>' +
+      '<div class="card"><h2>Excel export for printing</h2><p>One workbook with a summary, pricing strategies at 30–75 % margin, a costing sheet for every recipe (ingredients, packaging, other costs, prices), ingredients, packaging, the sales log and monthly totals.</p><button class="btn pri" data-act="xlsx">Export to Excel (.xlsx)</button></div>' +
+      '<div class="card"><h2>Defaults for new recipes</h2><form id="setF"><div class="fields">' + fld('Target gross margin, %', 'name="defaultMargin" inputmode="decimal" value="' + esc(pctOut(st.defaultMargin)) + '"') +
+      '<label class="f"><span>Price rounding</span><select name="round">' + [['none', 'No rounding'], ['1', 'To ₽1'], ['5', 'To ₽5'], ['10', 'To ₽10'], ['50', 'To ₽50']].map(([v, l]) => opt(v, l, (r.mode === 'none' ? 'none' : String(r.step)) === v)).join('') + '</select></label>' +
+      fld('Tolerance around the target, points', 'name="tolerance" inputmode="decimal" value="' + esc(pctOut(st.tolerance)) + '"') + fld('Flag prices below this margin, %', 'name="reviewMargin" inputmode="decimal" value="' + esc(pctOut(st.reviewMargin)) + '"') + '</div><button class="btn pri" style="margin-top:12px">Save settings</button></form></div>' +
+      '<div class="card"><h2>Import ingredients from CSV</h2><p class="small muted">Columns: name; category; quantity; unit (g, kg, ml, l, pcs); price; supplier; date. Separator: semicolon or comma. Matching names get a new price, added to their history.</p><label class="btn">Choose CSV<input type="file" accept=".csv,text/csv" id="csvIn" hidden></label></div>' +
+      '<div class="card"><h2>Bin (' + trash.length + ')</h2>' + (trash.length ? '<table class="stack"><thead><tr><th>Type</th><th>Name</th><th>Deleted</th><th></th></tr></thead><tbody>' + trash.map(([k, x, t]) => '<tr><td>' + t + '</td><td>' + esc(x.name || (x.productName + ' ' + fdate(x.date))) + '</td><td>' + fdate(x.deletedAt) + '</td><td class="row"><button class="btn sm" data-act="restore-item" data-k="' + k + '" data-id="' + esc(x.id) + '">Restore</button><button class="btn sm warn" data-act="purge" data-k="' + k + '" data-id="' + esc(x.id) + '">Delete for good</button></td></tr>').join('') + '</tbody></table>' : '<p class="muted">Empty. Deleted records come here and can be restored.</p>') + '</div>' +
+      '<div class="card"><h2>Calculation self-test</h2><p class="small muted">The same automated tests used during development: cost, packaging, margin, markup, rounding, unit conversion and edge cases, checked against answers worked out by hand.</p><button class="btn" data-act="selftest">Run self-test</button><div id="testOut"></div></div>' +
+      '<div class="card"><h2>Erase this device</h2><p class="small muted">Deletes every ingredient, packaging item, recipe, sale and setting from this device. Download a backup first.</p><button class="btn warn" data-act="wipe">Erase all data</button></div></div>';
+  },
+  after() {
+    $('#setF').onsubmit = e => { e.preventDefault(); const o = Object.fromEntries(new FormData(e.target)); const m = pctIn(o.defaultMargin), t = pctIn(o.tolerance), rv = pctIn(o.reviewMargin);
+      if (!(isNum(m) && m >= 0 && m < 1)) return toast('The default margin must be 0 to 99.9 %', 1); if (!(isNum(t) && t >= 0)) return toast('Tolerance must be 0 or more', 1); if (!(isNum(rv) && rv >= 0 && rv < 1)) return toast('The flag margin must be 0 to 99.9 %', 1);
+      putSettings({ defaultMargin: m, tolerance: t, reviewMargin: rv, rounding: o.round === 'none' ? { mode: 'none' } : { mode: 'step', step: +o.round, dir: 'nearest' } }).then(() => toast('Settings saved')); };
+    $('#csvIn').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(csvImport); e.target.value = ''; };
+  }
+};
+document.addEventListener('change', e => { if (e.target.matches && e.target.matches('input[data-restore]')) { const f = e.target.files[0]; if (!f) return; f.text().then(t => { let o; try { o = JSON.parse(t); } catch (x) { return toast('This file is not a JSON backup', 1); } restoreDialog(o); }); e.target.value = ''; } });
+function backupObj() { return { app: 'ladno', format: 1, exportedAt: new Date().toISOString(), ingredients: Object.values(S.ing), recipes: Object.values(S.rec), sales: Object.values(S.sales), settings: S.settings }; }
+async function saveFile(name, blob) {
+  try {
+    const file = new File([blob], name, { type: blob.type });
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('Saved ' + name + ' to Downloads');
+}
+function restoreDialog(o) {
+  if (!o || !/^(ladno|ЛАДНО)$/.test(o.app) || !Array.isArray(o.ingredients) || !Array.isArray(o.recipes)) return toast('This is not a ЛАДНО backup or data file', 1);
+  const nI = o.ingredients.filter(x => x.kind !== 'packaging').length, nP = o.ingredients.length - nI, nR = o.recipes.length, nS = (o.sales || []).length;
+  confirmDlg('Load this file?', '<p>File from ' + fdate((o.exportedAt || '').slice(0, 10)) + ': ' + nI + ' ingredients, ' + nP + ' packaging items, ' + nR + ' recipes, ' + nS + ' sales.</p><p class="msg warn">Records with the same ID are replaced by the file\'s version. Records that are not in the file stay. If unsure, download a backup of this device first.</p>', 'Load', async () => {
+    const bad = x => !x || typeof x.id !== 'string' || !/^[A-Za-z0-9_.~:@+-]{1,120}$/.test(x.id);
+    let n = 0; for (const [k, arr] of [['ing', o.ingredients], ['rec', o.recipes], ['sales', o.sales || []]]) for (const x of arr) { if (bad(x)) continue; S[k][x.id] = clone(x); n++; }
+    if (o.settings) S.settings = Object.assign(clone(DEFAULTS), S.settings, o.settings);
+    await persist(); schedule(); toast('Loaded ' + n + ' records');
+  });
+}
+function csvImport(text) {
+  const rows = text.replace(/^﻿/, '').split(/\r?\n/).filter(l => l.trim()); if (!rows.length) return toast('The file is empty', 1);
+  const sep = rows[0].split(';').length >= rows[0].split(',').length ? ';' : ',';
+  const parse = l => { const o = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (q) { if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; } else if (ch === '"') q = true; else if (ch === sep) { o.push(cur); cur = ''; } else cur += ch; } o.push(cur); return o.map(s => s.trim()); };
+  const U = { g: 'g', kg: 'kg', ml: 'ml', l: 'l', pcs: 'pcs', pc: 'pcs', 'г': 'g', 'кг': 'kg', 'мл': 'ml', 'л': 'l', 'шт': 'pcs' };
+  let data = rows.map(parse); if (isNaN(num(data[0][2]))) data = data.slice(1);
+  const ok = [], bad = [];
+  data.forEach((c, i) => { const o = { kind: 'ingredient', name: c[0], category: c[1] || 'Other', purchaseQty: num(c[2]), purchaseUnit: U[(c[3] || '').toLowerCase()], purchasePrice: num(c[4]), supplier: c[5] || '', purchaseDate: c[6] || today() }; const t = E.ingredientCost(o); if (!o.name || !t.ok) bad.push('Row ' + (i + 1) + ': ' + (o.name || 'no name') + ': ' + (t.errors && t.errors[0] ? t.errors[0].msg : 'no name')); else ok.push(o); });
+  const names = {}; liveIng().forEach(i => names[i.name.toLowerCase()] = i);
+  confirmDlg('Import ingredients', '<p>Ready: ' + ok.length + ' (new: ' + ok.filter(o => !names[o.name.toLowerCase()]).length + ', price updates: ' + ok.filter(o => names[o.name.toLowerCase()]).length + ').</p>' + (bad.length ? '<div class="msg err">Skipped ' + bad.length + ':<ul>' + bad.slice(0, 20).map(b => '<li>' + esc(b) + '</li>').join('') + '</ul></div>' : ''), 'Import', async () => {
+    const now = new Date().toISOString();
+    for (const o of ok) { const ex = names[o.name.toLowerCase()]; const h = { date: o.purchaseDate, purchaseQty: o.purchaseQty, purchaseUnit: o.purchaseUnit, purchasePrice: o.purchasePrice, source: 'CSV import' };
+      if (ex) S.ing[ex.id] = Object.assign(clone(ex), { purchaseQty: o.purchaseQty, purchaseUnit: o.purchaseUnit, purchasePrice: o.purchasePrice, purchaseDate: o.purchaseDate, supplier: o.supplier || ex.supplier, history: (ex.history || []).concat([h]), modified: now });
+      else { const n = Object.assign({ id: uid('i'), notes: '', wastagePct: null, gramsPerUnit: null, densityGPerMl: null, deleted: false, created: now, modified: now, history: [h] }, o); S.ing[n.id] = n; } }
+    await persist(); schedule(); toast('Imported ' + ok.length);
+  });
+}
+
+/* ================= Excel export ================= */
+function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+const XF = { rub: '"₽"#,##0.00', rub0: '"₽"#,##0', rubg: '"₽"0.0000', pct: '0.0%', g: '#,##0', n: '#,##0.##', d: '@' };
+function xsheet(rows, fmts, widths) {
+  // rows: arrays; a row object {h:true, v:[...]} marks a heading row (left as text)
+  const aoa = rows.map(r => Array.isArray(r) ? r.map(v => isNum(v) ? v : (v === null || v === undefined || (typeof v === 'number' && !isFinite(v)) ? '' : v)) : r.v);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  rows.forEach((r, ri) => { if (!Array.isArray(r)) return; (fmts || []).forEach((f, ci) => { if (!f) return; const ref = XLSX.utils.encode_cell({ r: ri, c: ci }); if (ws[ref] && ws[ref].t === 'n') ws[ref].z = XF[f]; }); });
+  ws['!cols'] = (widths || []).map(w => ({ wch: w }));
+  return ws;
+}
+function kv(label, v, f) { return { label, v, f }; }
+function recipeSheet(a) {
+  const r = a.r, c = a.c, p = a.pr, rows = [], Z = [];
+  const push = (row, fm) => { rows.push(row); Z.push(fm || []); };
+  push({ v: [r.name] }); push({ v: [(r.category || '') + (r.description ? ' · ' + r.description : '')] }); push({ v: [] });
+  push({ v: ['INGREDIENTS', 'Quantity', 'Unit', 'Unit cost', 'Cost'] });
+  c.lines.forEach(l => push([l.name, l.qty, E.UNITS[l.unit] ? E.UNITS[l.unit].label : '', l.ok ? l.unitCost : null, l.ok ? l.cost : (l.errors[0] ? l.errors[0].msg : '')], [null, 'n', null, 'rubg', 'rub']));
+  push(['Ingredients total', null, null, null, c.ingredientCost], [null, null, null, null, 'rub']);
+  push({ v: [] });
+  push({ v: ['PACKAGING', 'Units per item', '', 'Cost per unit', 'Per item', 'Per batch'] });
+  if (!c.packLines.length) push({ v: ['(none)'] });
+  c.packLines.forEach(x => push([x.name, x.units, '', x.ok ? x.unitCost : null, x.ok ? x.perItem : (x.errors[0] ? x.errors[0].msg : ''), x.ok ? x.batch : null], [null, 'n', null, 'rub', 'rub', 'rub']));
+  push(['Packaging total', null, null, null, c.packagingPerItem, c.packagingBatch], [null, null, null, null, 'rub', 'rub']);
+  const ex = c.extras.filter(x => x.enabled);
+  if (ex.length) { push({ v: [] }); push({ v: ['OTHER COSTS', 'Counted', '', 'Amount', 'Per batch'] }); ex.forEach(x => push([x.label, x.mode === 'portion' ? 'per item' : 'per batch', '', x.amount, x.total], [null, null, null, 'rub', 'rub'])); }
+  push({ v: [] }); push({ v: ['COSTING'] });
+  [kv('Raw ingredient weight, g', c.rawWeightG, 'g'), kv('Finished batch weight, g', c.finishedWeightG, 'g'), kv('Cooking loss', c.yieldLossPct, 'pct'), kv('Item weight, g', c.portionWeightG, 'g'), kv('Items per batch', c.portions, 'n'),
+   kv('Ingredients', c.ingredientCost, 'rub'), kv('Other direct costs', c.otherDirectCost, 'rub'), kv('Overhead', c.overheadCost, 'rub'), kv('Product cost (before packaging)', c.productCost, 'rub'), kv('Packaging for the batch', c.packagingBatch, 'rub'), kv('TOTAL BATCH COST', c.totalBatchCost, 'rub'),
+   kv('Product cost per finished gram', c.costPerGram, 'rubg'), kv('Packaging per item', c.packagingPerItem, 'rub'), kv('COST OF ONE ITEM', c.portionCost, 'rub')].forEach(x => push([x.label, x.v], [null, x.f]));
+  push({ v: [] }); push({ v: ['PRICING STRATEGY'] });
+  if (p.ok && isNum(p.finalPortion)) {
+    [kv('Method', p.method === 'markup' ? 'Markup' : 'Margin'), kv('Priced from', p.basis === 'materials' ? 'Ingredients + packaging' : 'Full cost'), kv('Target margin', p.targetMargin, 'pct'), kv('Target markup', p.targetMarkup, 'pct'), kv('Item price, exact', p.exactPortion, 'rub'), kv('ITEM PRICE, ROUNDED', p.finalPortion, 'rub'), kv('Gross profit per item', p.gpPortion, 'rub'), kv('Actual margin', p.actualMargin, 'pct'), kv('Actual markup', p.actualMarkup, 'pct'), kv('Revenue per batch', p.revenueBatch, 'rub'), kv('Gross profit per batch', p.gpBatch, 'rub')].forEach(x => push([x.label, x.v], [null, x.f]));
+    if (p.current) [kv('Current price per item', p.current.price, 'rub'), kv('Gross profit at current price', p.current.grossProfit, 'rub'), kv('Margin at current price', p.current.margin, 'pct')].forEach(x => push([x.label, x.v], [null, x.f]));
+    push({ v: [] }); push({ v: ['Margin', 'Markup', 'Price per item', 'Gross profit'] });
+    E.scenarioTable(p.costPortion, [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75]).forEach(s => push([s.margin, s.markup, s.price, s.grossProfit], ['pct', 'pct', 'rub', 'rub']));
+  } else push({ v: ['Not priced: ' + (c.errors.concat(p.errors || []).map(e => e.msg).join(' | ') || 'enter the item weight')] });
+  if (c.warnings.length) { push({ v: [] }); c.warnings.forEach(w => push({ v: ['Note: ' + w.msg] })); }
+  push({ v: [] }); push({ v: ['Gross profit only: rent, delivery, taxes and other business costs are not included.'] });
+  const ws = XLSX.utils.aoa_to_sheet(rows.map(r => Array.isArray(r) ? r.map(v => isNum(v) ? v : (v ?? '')) : r.v));
+  rows.forEach((r, ri) => { if (!Array.isArray(r)) return; Z[ri].forEach((f, ci) => { if (!f) return; const ref = XLSX.utils.encode_cell({ r: ri, c: ci }); if (ws[ref] && ws[ref].t === 'n') ws[ref].z = XF[f]; }); });
+  ws['!cols'] = [{ wch: 36 }, { wch: 16 }, { wch: 8 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
+  return ws;
+}
+async function exportXlsx() {
+  if (!window.XLSX) { toast('Preparing the workbook…'); await loadScript('xlsx.full.min.js'); }
+  const wb = XLSX.utils.book_new(); wb.Props = { Title: 'ЛАДНО costs and pricing', CreatedDate: new Date() };
+  const A = live(S.rec).filter(r => !r.archived).sort(byName).map(r => analyze(r));
+  const sum = [{ v: ['ЛАДНО: costs and pricing, exported ' + fdate(today())] }, { v: [] }, { v: ['Recipe', 'Category', 'Finished batch, g', 'Item weight, g', 'Items per batch', 'Ingredients', 'Other costs + overhead', 'Packaging per batch', 'Total batch cost', 'Cost per gram (product)', 'Packaging per item', 'Item cost', 'Method', 'Target margin', 'Target markup', 'Item price (rounded)', 'Gross profit per item', 'Actual margin', 'Actual markup', 'Current price', 'Margin at current price', 'Status'] }];
+  A.forEach(a => { const c = a.c, p = a.pr; sum.push([a.r.name, a.r.category, c.finishedWeightG, c.portionWeightG, c.portions, c.ingredientCost, c.ok ? c.otherDirectCost + c.overheadCost : null, c.packagingBatch, c.totalBatchCost, c.costPerGram, c.packagingPerItem, c.portionCost, p.method === 'markup' ? 'Markup' : 'Margin', p.targetMargin, p.targetMarkup, p.finalPortion, p.gpPortion, p.actualMargin, p.actualMarkup, p.current ? p.current.price : null, p.current ? p.current.margin : null, c.ok ? (p.ok ? 'Costed' : p.errors.map(e => e.msg).join(' | ')) : c.errors.map(e => e.msg).join(' | ')]); });
+  XLSX.utils.book_append_sheet(wb, xsheet(sum, [null, null, 'g', 'g', 'n', 'rub', 'rub', 'rub', 'rub', 'rubg', 'rub', 'rub', null, 'pct', 'pct', 'rub', 'rub', 'pct', 'pct', 'rub', 'pct'], [28, 16, 11, 10, 9, 12, 12, 12, 13, 12, 11, 12, 8, 9, 9, 12, 12, 9, 9, 11, 10, 40]), 'Summary');
+  const ms = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75];
+  const strat = [{ v: ['Pricing strategies: price per item at each gross margin (rounded as set in each recipe)'] }, { v: [] }, { v: ['Recipe', 'Item weight, g', 'Item cost'].concat(ms.map(m => Math.round(m * 100) + ' % margin')).concat(['Positioning']) }];
+  A.filter(a => a.pr.ok && isNum(a.pr.costPortion)).forEach(a => strat.push([a.r.name, a.c.portionWeightG, a.pr.costPortion].concat(ms.map(m => E.roundPrice(E.priceFromCost(a.pr.costPortion, 'margin', m).price, a.pricing.rounding))).concat([((S.settings.positioning || []).find(p => a.pr.targetMargin >= p.lo && a.pr.targetMargin <= p.hi) || {}).label || ''])));
+  if ((S.settings.positioning || []).length) { strat.push({ v: [] }); strat.push({ v: ['Positioning (Target Chart)', 'Margin', 'Markup'] }); S.settings.positioning.forEach(p => strat.push({ v: [p.label, p.margin, p.markup] })); }
+  XLSX.utils.book_append_sheet(wb, xsheet(strat, [null, 'g', 'rub'].concat(ms.map(() => 'rub0')), [28, 10, 11].concat(ms.map(() => 11)).concat([24])), 'Pricing strategies');
+  const used = new Set(['Summary', 'Pricing strategies', 'Ingredients', 'Packaging', 'Sales', 'Monthly']);
+  A.forEach(a => { let n = a.r.name.replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 28).trim() || 'Recipe'; let k = n, i = 2; while (used.has(k)) k = n.slice(0, 25) + ' ' + i++; used.add(k); XLSX.utils.book_append_sheet(wb, recipeSheet(a), k); });
+  const ing = [{ v: ['Ingredient', 'Category', 'Supplier', 'Quantity bought', 'Unit', 'Price paid', 'Purchase date', 'Cost per g/ml/pc', 'Wastage %', 'Used in recipes', 'Notes'] }].concat(liveIng().sort(byName).map(i => { const c = E.ingredientCost(i); return [i.name, i.category, i.supplier, num(i.purchaseQty), E.UNITS[i.purchaseUnit] ? E.UNITS[i.purchaseUnit].label : '', num(i.purchasePrice), i.purchaseDate, c.ok ? c.effectiveCostPerBase : null, num(i.wastagePct), usage(i.id).length, i.notes]; }));
+  XLSX.utils.book_append_sheet(wb, xsheet(ing, [null, null, null, 'n', null, 'rub', null, 'rubg', 'n', 'n'], [30, 18, 14, 10, 6, 11, 12, 12, 8, 8, 50]), 'Ingredients');
+  const pk = [{ v: ['Packaging item', 'Supplier', 'Total cost', 'Units bought', 'Cost per unit', 'Purchase date', 'Used in', 'Notes'] }].concat(livePack().sort(byName).map(p => { const c = E.ingredientCost(p); return [p.name, p.supplier, num(p.purchasePrice), num(p.purchaseQty), c.ok ? c.effectiveCostPerBase : null, p.purchaseDate, usage(p.id).map(r => r.name).join(', '), p.notes]; }));
+  XLSX.utils.book_append_sheet(wb, xsheet(pk, [null, null, 'rub', 'n', 'rub'], [30, 14, 11, 10, 12, 12, 40, 50]), 'Packaging');
+  const sales = live(S.sales).sort((a, b) => a.date.localeCompare(b.date));
+  const sl = [{ v: ['Date', 'Product', 'Weight, g', 'Items', 'Cost per gram', 'Packaging', 'Total cost', 'Received', 'Gross profit', 'Margin', 'Note'] }].concat(sales.map(s => { const f = E.saleFigures(s); return [s.date, S.rec[s.recipeId] ? S.rec[s.recipeId].name : s.productName, num(s.weightG), num(s.items), num(s.costPerGram), num(s.packagingCost), f.ok ? f.cost : null, num(s.price), f.ok ? f.grossProfit : null, f.ok ? f.margin : null, s.note]; }));
+  XLSX.utils.book_append_sheet(wb, xsheet(sl, [null, null, 'g', 'n', 'rubg', 'rub', 'rub', 'rub', 'rub', 'pct'], [11, 26, 9, 6, 11, 10, 11, 11, 11, 8, 60]), 'Sales');
+  const mo = [{ v: ['Month', 'Sales', 'Weight, g', 'Cost', 'Revenue', 'Gross profit', 'Margin', 'Markup'] }].concat(E.aggregateSales(sales, s => s.date.slice(0, 7)).map(m => [monthName(m.key), m.count, m.weightG, m.cost, m.revenue, m.grossProfit, m.margin, m.markup]));
+  XLSX.utils.book_append_sheet(wb, xsheet(mo, [null, 'n', 'g', 'rub', 'rub', 'rub', 'pct', 'pct'], [16, 7, 10, 12, 12, 12, 9, 9]), 'Monthly');
+  const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  await saveFile('ladno-costs-and-pricing-' + today() + '.xlsx', new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+}
+
+/* ================= install ================= */
+let deferredInstall = null;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function installBox() {
+  const el = $('#installBox'); if (!el) return;
+  if (standalone()) { el.innerHTML = ''; return; }
+  if (deferredInstall) el.innerHTML = '<button class="btn sm" data-act="install">Install app</button>';
+  else if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) el.innerHTML = '<button class="btn sm" data-act="ios-install">Add to Home Screen</button>';
+  else el.innerHTML = '';
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; installBox(); });
+window.addEventListener('appinstalled', () => { deferredInstall = null; installBox(); toast('ЛАДНО is installed'); });
+
+/* ================= events ================= */
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-act],[data-go]'); if (!t) return;
+  if (t.dataset.go && !e.target.closest('a,button')) { location.hash = t.dataset.go; return; }
+  const a = t.dataset.act; if (!a) return;
+  if (a === 'dlg-close') return closeDlg();
+  if (a === 'ing-new') return ingDialog(null);
+  if (a === 'pack-new') return packDialog(null);
+  if (a === 'ing-edit') return ingDialog(t.dataset.id);
+  if (a === 'merge') { e.stopPropagation(); return mergeDialog(t.dataset.g); }
+  if (a === 'pc-m') { PC.method = t.dataset.m; return render(); }
+  if (a === 'install') { if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; installBox(); } return; }
+  if (a === 'ios-install') return openDlg('<h2>Install on iPhone or iPad</h2><ol><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol><p class="small muted">The ЛАДНО logo appears on your home screen and the app opens full screen, works offline, and keeps its data on this device.</p><div class="row" style="justify-content:flex-end"><button class="btn pri" data-act="dlg-close">OK</button></div>');
+  if (a === 'sale-del') { const s = S.sales[t.dataset.id]; return confirmDlg('Delete this sale?', esc(fdate(s.date) + ' · ' + (s.productName || '') + ' · ' + rub(num(s.price))) + '. It moves to the bin.', 'Delete', () => put('sales', Object.assign(clone(s), { deleted: true, deletedAt: new Date().toISOString() })), true); }
+  if (a === 'restore-item') return put(t.dataset.k, Object.assign(clone(S[t.dataset.k][t.dataset.id]), { deleted: false, deletedAt: null })).then(() => toast('Restored'));
+  if (a === 'purge') { const x = S[t.dataset.k][t.dataset.id]; return confirmDlg('Delete for good?', '"' + esc(x.name || x.productName) + '" will be deleted and cannot be restored.', 'Delete for good', () => hardDelete(t.dataset.k, x.id), true); }
+  if (a === 'wipe') return confirmDlg('Erase all data on this device?', '<p class="msg err">This deletes every ingredient, packaging item, recipe, sale and setting on this device. It cannot be undone. Download a backup first if you may need it.</p>', 'Erase everything', async () => { S.ing = {}; S.rec = {}; S.sales = {}; S.settings = clone(DEFAULTS); await persist(); location.hash = '#home'; render(); toast('All data erased'); }, true);
+  if (a === 'backup') return saveFile('ladno-backup-' + today() + '.json', new Blob([JSON.stringify(backupObj(), null, 1)], { type: 'application/json' }));
+  if (a === 'xlsx') { try { await exportXlsx(); } catch (x) { console.error(x); toast('Could not build the Excel file: ' + (x && x.message || x), 1); } return; }
+  if (a === 'selftest') { const r = LadnoTests(E), f = r.filter(x => !x.pass); $('#testOut').innerHTML = '<div class="msg ' + (f.length ? 'err' : 'info') + '"><b>' + (r.length - f.length) + ' of ' + r.length + ' checks passed</b></div><details><summary>All checks</summary><ul class="small">' + r.map(x => '<li>' + (x.pass ? '✓ ' : '✗ ') + esc(x.name) + (x.pass ? '' : ': expected ' + esc(x.expected) + ', got ' + esc(x.actual)) + '</li>').join('') + '</ul></details>'; return; }
+  // recipe editor actions
+  if (!editor) return;
+  const d = editor.d;
+  if (a === 'line-add') { d.lines.push({ id: uid('l'), kind: 'ingredient', refId: null, qty: null, unit: 'g' }); editor.dirty = true; return rerenderEditor(); }
+  if (a === 'line-del') { d.lines.splice(+t.dataset.i, 1); editor.dirty = true; return rerenderEditor(); }
+  if (a === 'pack-add') { d.packaging.push({ id: uid('k'), refId: null, unitsPerItem: 1 }); editor.dirty = true; return rerenderEditor(); }
+  if (a === 'pack-del') { d.packaging.splice(+t.dataset.i, 1); editor.dirty = true; return rerenderEditor(); }
+  if (a === 'ex-add') { (d.extraCosts = d.extraCosts || []).push({ cat: 'labour', mode: 'batch', amount: null, enabled: true }); editor.dirty = true; return rerenderEditor(); }
+  if (a === 'ex-del') { d.extraCosts.splice(+t.dataset.i, 1); editor.dirty = true; return rerenderEditor(); }
+  if (a === 'ing-new-inline') return ingDialog(null, n => { d.lines.push({ id: uid('l'), kind: 'ingredient', refId: n.id, qty: null, unit: E.baseUnitOf(n.purchaseUnit) }); editor.dirty = true; rerenderEditor(); });
+  if (a === 'pack-new-inline') return packDialog(null, n => { d.packaging.push({ id: uid('k'), refId: n.id, unitsPerItem: 1 }); editor.dirty = true; rerenderEditor(); });
+  if (a === 'method') { const p = d.pricing; if (p.method !== t.dataset.m) { const v = p.value; p.value = isNum(v) ? (t.dataset.m === 'markup' ? E.marginToMarkup(v) : E.markupToMargin(v)) : v; p.method = t.dataset.m; editor.dirty = true; } return editor.calc(true); }
+  if (a === 'rec-save') return saveRecipe();
+  if (a === 'rec-dup') { const c = clone(d); c.id = uid('r'); c.name = d.name + ' (copy)'; c.version = 0; c.created = null; c.archived = false; c.sheet = null; editor = makeEditor(c, 'new'); editor.dirty = true; history.replaceState(null, '', '#recipe-new'); return rerenderEditor(); }
+  if (a === 'rec-arch') { d.archived = !d.archived; return saveRecipe(true); }
+  if (a === 'rec-del') return confirmDlg('Delete the recipe "' + d.name + '"?', 'The recipe moves to the bin. Its sales stay in the log.', 'Delete', () => put('rec', Object.assign(clone(S.rec[d.id] || d), { deleted: true, deletedAt: new Date().toISOString() })).then(() => { editor = null; location.hash = '#recipes'; toast('Recipe moved to the bin'); }), true);
+});
+function rerenderEditor() { $('#main').innerHTML = editor.html(); editor.bind(); }
+async function saveRecipe(quiet) {
+  const d = editor.d;
+  if (!d.name || !d.name.trim()) return toast('Enter a recipe name', 1);
+  if (d.lines.some(l => !l.refId)) return toast('Choose an ingredient on every line', 1);
+  if (d.packaging.some(p => !p.refId)) return toast('Choose a packaging item on every packaging line', 1);
+  const now = new Date().toISOString(); d.name = d.name.trim(); d.version = (d.version || 0) + 1; d.modified = now; if (!d.created) d.created = now;
+  await put('rec', d);
+  editor.dirty = false; editor.srcId = d.id;
+  if (location.hash !== '#recipe-' + d.id) history.replaceState(null, '', '#recipe-' + d.id);
+  toast(quiet ? (d.archived ? 'Recipe archived' : 'Recipe restored from the archive') : 'Recipe saved (version ' + d.version + ')'); rerenderEditor();
+}
+document.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.filter; if (f) { F[f] = e.target.value; render(); } });
+window.addEventListener('beforeunload', e => { if (editor && editor.dirty) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('hashchange', () => { if (editor && editor.dirty && !location.hash.startsWith('#recipe-' + editor.d.id) && location.hash !== '#recipe-new') { const back = '#recipe-' + (editor.srcId === 'new' ? 'new' : editor.d.id); const go = location.hash; history.replaceState(null, '', back); confirmDlg('Leave without saving?', 'This recipe has unsaved changes.', 'Leave', () => { editor = null; location.hash = go; }, true); return; } route(); });
+route(); storeBadge(); installBox(); initStore();
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
