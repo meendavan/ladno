@@ -802,7 +802,20 @@ async function initStore() {
   try { idb = await idbOpen(); applySnapshot(await idbReq('readonly', st => st.get(IDB.key))); S.mode = 'idb'; }
   catch (e) { try { applySnapshot(JSON.parse(localStorage.getItem(LS) || '{}')); S.mode = 'local'; } catch (x) { S.mode = 'local'; S.err = 'storage unavailable'; } }
   try { if (navigator.storage && navigator.storage.persist) S.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist()); } catch (e) { S.persisted = null; }
+  if (!Object.keys(S.ing).length && !Object.keys(S.rec).length && !Object.keys(S.sales).length && !S.settings.seededAt) await loadSeed(false);
   storeBadge(); render();
+}
+// Built-in starting data: the 16 recipes from the "Домашняя Еда" sheet, corrected. Only ever adds records that are missing.
+async function loadSeed(manual) {
+  let o; try { const r = await fetch('seed.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); o = await r.json(); } catch (e) { if (manual) toast('Could not load the original recipes: ' + (e && e.message || e), 1); return 0; }
+  let n = 0;
+  [['ing', o.ingredients], ['rec', o.recipes], ['sales', o.sales || []]].forEach(([k, arr]) => arr.forEach(x => { if (x && x.id && !S[k][x.id]) { S[k][x.id] = x; n++; } }));
+  const first = !S.settings.seededAt;
+  S.settings = Object.assign({}, first && o.settings ? o.settings : {}, S.settings, { seededAt: new Date().toISOString() });
+  if (first && o.settings) ['positioning', 'importSource', 'importedAt'].forEach(k => { if (o.settings[k] !== undefined) S.settings[k] = o.settings[k]; });
+  try { await persist(); } catch (e) {}
+  if (manual) { schedule(); toast(n ? 'Added ' + n + ' missing records from the original recipes' : 'All the original recipes are already here'); }
+  return n;
 }
 function storeBadge() {
   const el = $('#store'); let h;
@@ -1408,6 +1421,7 @@ VIEWS.settings = {
     return '<div class="top"><div><h1>Settings & backup</h1><p>Defaults, Excel export, backups, the bin and a calculation self-test.</p></div></div><div class="grid g2">' +
       '<div class="card"><h2>Where your data is</h2><p>Everything is stored <b>only on this device</b>, inside this app\'s storage in the browser. Nothing is uploaded: there is no account and no cloud copy. Another phone or tablet will not see this data unless you move a backup file to it.</p><p class="small muted">' + (S.mode === 'idb' ? 'Storage: IndexedDB.' : 'Storage: localStorage.') + (S.persisted ? ' The browser has granted persistent storage.' : ' Persistent storage was not granted, so the browser may clear it if the device runs low on space.') + (S.savedAt ? ' Last saved ' + esc(new Date(S.savedAt).toLocaleString('en-GB')) + '.' : '') + '</p><p class="msg warn">Uninstalling the app or clearing the browser\'s site data deletes it. Download a backup every week and keep it somewhere safe.</p>' +
       '<div class="row"><button class="btn pri" data-act="backup">Download backup (.json)</button><label class="btn">Restore or load data file<input type="file" accept=".json,application/json" data-restore hidden></label></div></div>' +
+      '<div class="card"><h2>Original recipes</h2><p class="small muted">The app starts with the 16 recipes from your "Домашняя Еда" sheet, corrected. If you delete some by mistake, this adds back whatever is missing. It never changes recipes or prices you have edited.</p><button class="btn" data-act="seed">Add back missing original recipes</button></div>' +
       '<div class="card"><h2>Excel export for printing</h2><p>One workbook with a summary, pricing strategies at 30–75 % margin, a costing sheet for every recipe (ingredients, packaging, other costs, prices), ingredients, packaging, the sales log and monthly totals.</p><button class="btn pri" data-act="xlsx">Export to Excel (.xlsx)</button></div>' +
       '<div class="card"><h2>Defaults for new recipes</h2><form id="setF"><div class="fields">' + fld('Target gross margin, %', 'name="defaultMargin" inputmode="decimal" value="' + esc(pctOut(st.defaultMargin)) + '"') +
       '<label class="f"><span>Price rounding</span><select name="round">' + [['none', 'No rounding'], ['1', 'To ₽1'], ['5', 'To ₽5'], ['10', 'To ₽10'], ['50', 'To ₽50']].map(([v, l]) => opt(v, l, (r.mode === 'none' ? 'none' : String(r.step)) === v)).join('') + '</select></label>' +
@@ -1563,6 +1577,7 @@ document.addEventListener('click', async e => {
   if (a === 'restore-item') return put(t.dataset.k, Object.assign(clone(S[t.dataset.k][t.dataset.id]), { deleted: false, deletedAt: null })).then(() => toast('Restored'));
   if (a === 'purge') { const x = S[t.dataset.k][t.dataset.id]; return confirmDlg('Delete for good?', '"' + esc(x.name || x.productName) + '" will be deleted and cannot be restored.', 'Delete for good', () => hardDelete(t.dataset.k, x.id), true); }
   if (a === 'wipe') return confirmDlg('Erase all data on this device?', '<p class="msg err">This deletes every ingredient, packaging item, recipe, sale and setting on this device. It cannot be undone. Download a backup first if you may need it.</p>', 'Erase everything', async () => { S.ing = {}; S.rec = {}; S.sales = {}; S.settings = clone(DEFAULTS); await persist(); location.hash = '#home'; render(); toast('All data erased'); }, true);
+  if (a === 'seed') return loadSeed(true);
   if (a === 'backup') return saveFile('ladno-backup-' + today() + '.json', new Blob([JSON.stringify(backupObj(), null, 1)], { type: 'application/json' }));
   if (a === 'xlsx') { try { await exportXlsx(); } catch (x) { console.error(x); toast('Could not build the Excel file: ' + (x && x.message || x), 1); } return; }
   if (a === 'selftest') { const r = LadnoTests(E), f = r.filter(x => !x.pass); $('#testOut').innerHTML = '<div class="msg ' + (f.length ? 'err' : 'info') + '"><b>' + (r.length - f.length) + ' of ' + r.length + ' checks passed</b></div><details><summary>All checks</summary><ul class="small">' + r.map(x => '<li>' + (x.pass ? '✓ ' : '✗ ') + esc(x.name) + (x.pass ? '' : ': expected ' + esc(x.expected) + ', got ' + esc(x.actual)) + '</li>').join('') + '</ul></details>'; return; }
