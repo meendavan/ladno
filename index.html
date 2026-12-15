@@ -93,6 +93,17 @@ main{max-width:1100px;margin:0 auto;padding:26px 16px calc(90px + env(safe-area-
 .pill .rd{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;display:inline-block;position:relative;opacity:.8}
 .pill[aria-checked=true] .rd::after{content:"";position:absolute;inset:3px;border-radius:50%;background:currentColor}
 .pills.wrap{flex-wrap:wrap;overflow:visible}
+.rblocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.rblock{display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-height:96px;text-align:left;padding:18px 18px;border-radius:20px;border:1px solid var(--glassedge);background:var(--glass2);box-shadow:var(--shadow);color:var(--ink);font:inherit;cursor:pointer;transition:transform .16s var(--ease),background .2s}
+.rblock b{font-size:17px;line-height:1.3;font-weight:650}
+.rblock span{font-size:14px;color:var(--muted)}
+.rblock:active{transform:scale(.97)}
+.rblock[aria-checked=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.rblock[aria-checked=true] span{color:rgba(255,255,255,.8)}
+details.pw>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px}
+details.pw>summary::-webkit-details-marker{display:none}
+details.pw>summary::after{content:'›';margin-left:auto;font-size:26px;color:var(--muted);transition:transform .2s var(--ease)}
+details.pw[open]>summary::after{transform:rotate(90deg)}
 .rseg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--calc);margin-bottom:12px}
 .rseg .pill{height:36px;padding:0;justify-content:center;font-size:14px;border-radius:10px;background:transparent;border-color:transparent}
 .rseg .pill[aria-checked=true]{background:var(--brand);color:#fff}
@@ -203,11 +214,11 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
  <nav id="nav" class="tabs" aria-label="Sections">
   <a href="#recipes" data-v="recipes">Recipes</a>
   <a href="#ingredients" data-v="ingredients">Ingredients</a>
+  <a href="#packaging" data-v="packaging">Packaging</a>
   <a href="#pricing" data-v="pricing">Pricing</a>
   <a href="#home" data-v="home">Overview</a>
-  <a href="#packaging" data-v="packaging">Packaging</a>
-  <a href="#sales" data-v="sales">Sales</a>
   <a href="#analytics" data-v="analytics">Insights</a>
+  <a href="#sales" data-v="sales">Sales</a>
  </nav>
 </div></header>
 <main id="main"><div class="empty">Loading…</div></main>
@@ -1232,7 +1243,7 @@ function recFilter(q, cat) {
 VIEWS.recipes = {
   render() {
     const n = live(S.rec).filter(r => !r.archived).length;
-    return '<div class="narrow"><a class="btn pri" href="#recipe-new" style="margin-bottom:16px">+ Add new recipe</a>' +
+    return '<div class="narrow"><div class="row" style="margin-bottom:16px;flex-wrap:nowrap"><a class="btn pri" href="#recipe-new">+ Add new recipe</a><a class="btn" href="#sales">Sales</a></div>' +
       '<input id="rq" type="search" placeholder="Search by name" value="' + esc(RF.q) + '" aria-label="Search recipes by name" style="margin-bottom:14px">' +
       '<div id="rcats">' + catPills(RF.cat, true) + '</div><div id="rlist" class="rlist"></div>' +
       '<a class="btn pri wide" href="#recipe-new" style="margin-top:22px">+ Add new recipe</a></div>';
@@ -1420,9 +1431,10 @@ VIEWS.ingredients = {
     return '<div class="top"><div><h1>Ingredients</h1><p>Each time you buy, add a new purchase on the ingredient. Old prices are never overwritten.</p></div><button class="btn pri" data-act="ing-new">Add ingredient</button></div>' + priceWatch() +
       '<div class="card"><div class="row" style="margin-bottom:12px"><input id="iq" type="search" placeholder="Search" value="' + esc(IF.q) + '" style="max-width:320px"><select id="icat" style="max-width:260px">' + opt('', 'All categories') + ING_CATS.map(c => opt(c, c, IF.cat === c)).join('') + '</select><span class="spacer"></span><span class="small muted" id="icount"></span></div><div id="ilist"></div></div>';
   },
-  after() { const upd = () => { IF.q = $('#iq').value; IF.cat = $('#icat').value; $('#ilist').innerHTML = ingTable(); }; $('#iq').oninput = upd; $('#icat').onchange = upd; upd(); }
+  after() { const pw = $('details.pw'); if (pw) pw.ontoggle = () => { PW.open = pw.open; };
+    const upd = () => { IF.q = $('#iq').value; IF.cat = $('#icat').value; $('#ilist').innerHTML = ingTable(); }; $('#iq').oninput = upd; $('#icat').onchange = upd; upd(); }
 };
-const PW = { all: false };
+const PW = { all: false, open: false };
 function priceWatch() {
   const all = live(S.ing).map(i => E.priceImpact(i, S.rec, S.ing)).filter(x => x && x.uses.length && x.purchases > 1);
   const L = all.filter(x => x.dated), undated = all.length - L.length;
@@ -1432,22 +1444,22 @@ function priceWatch() {
   const who = (s, d) => [s || 'supplier not recorded', d ? fdate(d) : ''].filter(Boolean).join(', ');
   const row = (x, body) => '<button type="button" class="rcard" style="width:100%;text-align:left" data-act="ing-edit" data-id="' + esc(x.id) + '"><div><div class="nm">' + esc(x.name) + '</div><div class="meta">' + body + '</div></div><span class="chev" aria-hidden="true">›</span></button>';
   const n = PW.all ? 99 : 5;
-  let h = '<div class="card" style="margin-bottom:18px"><h2>Price watch</h2><p class="small muted" style="margin-top:0">Which price rises cost you the most, and where you bought cheapest. Amounts are for one batch of each recipe that uses the item.</p>';
+  let h = '<details class="card pw" style="margin-bottom:18px"' + (PW.open ? ' open' : '') + '><summary><h2 style="display:inline;margin:0">Price watch</h2>' + (L.filter(x => x.extraPerBatch > 0.005).length ? ' <span class="tag bad">' + L.filter(x => x.extraPerBatch > 0.005).length + ' price rise' + (L.filter(x => x.extraPerBatch > 0.005).length === 1 ? '' : 's') + '</span>' : '') + '</summary><p class="small muted" style="margin-top:12px">Which price rises cost you the most, and where you bought cheapest. Amounts are for one batch of each recipe that uses the item.</p>';
   const note = undated ? '<p class="small muted" style="margin-bottom:0">' + undated + ' ingredient' + (undated === 1 ? ' has' : 's have') + ' several prices without dates, so it is not yet clear which is the newest. Add the dates on their purchases to include them here.</p>' : '';
-  if (!L.length) return h + '<p class="muted">Nothing to compare yet. As you add new purchases with their dates, ingredients that got more expensive show up here.</p>' + note + '</div>';
+  if (!L.length) return h + '<p class="muted">Nothing to compare yet. As you add new purchases with their dates, ingredients that got more expensive show up here.</p>' + note + '</details>';
   h += '<div class="sec">Costing you more since the last purchase</div>' + (up.length ? '<div class="rlist">' + up.slice(0, n).map(x => row(x, '<b style="color:var(--terracotta)">+' + pct(x.change, 0) + '</b> · ' + rub(x.current * mul(x), 2) + ' ' + lab(x) + ' (was ' + rub(x.previous * mul(x), 2) + ')<br><b>' + rub(x.extraPerBatch) + ' more per batch</b> in ' + x.uses.map(u => esc(u.name)).join(', '))).join('') + '</div>' : '<p class="small muted">No price rises since the last purchases.</p>') +
     '<div class="sec" style="margin-top:16px">Cheaper options you have used before</div>' + (save.length ? '<div class="rlist">' + save.slice(0, n).map(x => row(x, 'Now ' + rub(x.current * mul(x), 2) + ' ' + lab(x) + ' from ' + esc(who(x.currentSupplier, x.currentDate)) + '<br>Cheapest: <b>' + rub(x.lowest * mul(x), 2) + '</b> from ' + esc(who(x.lowestSupplier, x.lowestDate)) + ' · <b style="color:var(--botanical)">saves ' + rub(x.savingPerBatch) + ' per batch</b>')).join('') + '</div>' : '<p class="small muted">You are already paying the lowest price you have recorded for everything.</p>');
   if (up.length > 5 || save.length > 5) h += '<button type="button" class="btn sm" data-act="pw-all" style="margin-top:8px">' + (PW.all ? 'Show less' : 'Show all') + '</button>';
-  return h + note + '</div>';
+  return h + note + '</details>';
 }
 function ingTable() {
   const q = IF.q.trim().toLowerCase(), all = liveIng();
   const list = all.filter(i => (!q || (i.name + ' ' + (i.supplier || '') + ' ' + (i.notes || '')).toLowerCase().includes(q)) && (!IF.cat || i.category === IF.cat)).sort(byName);
   $('#icount') && ($('#icount').textContent = list.length + ' of ' + all.length);
   if (!list.length) return '<div class="empty">Nothing found.</div>';
-  return '<div class="scroll"><table class="stack"><thead><tr><th>Ingredient</th><th>Category</th><th class="n">Last bought</th><th class="n">Price paid</th><th class="n">Unit cost</th><th class="n">Price change</th><th class="n">Purchases</th></tr></thead><tbody>' +
-    list.map(i => { const c = E.ingredientCost(i); const ch = E.priceChange(i); const np = (i.history || []).length; const pre = '';
-      return pre + '<tr class="click" data-act="ing-edit" data-id="' + esc(i.id) + '"><td><b>' + esc(i.name) + '</b>' + (i.supplier ? '<br><span class="small muted">' + esc(i.supplier) + '</span>' : '') + '</td><td>' + esc(i.category || '—') + '</td><td class="n">' + (i.purchaseDate ? fdate(i.purchaseDate) : '<span class="tag mid">no date</span>') + '<br><span class="small muted">' + qtyf(num(i.purchaseQty), i.purchaseUnit) + '</span></td><td class="n">' + rub(num(i.purchasePrice)) + '</td><td class="n">' + (c.ok ? rubg(c.effectiveCostPerBase) + '<span class="small muted">/' + per(c.baseUnit) + '</span>' : '<span class="tag bad">' + esc(c.errors[0].msg) + '</span>') + '</td><td class="n">' + (ch ? '<span class="tag ' + (ch.change > 0 ? 'bad' : 'ok') + '">' + (ch.change > 0 ? '+' : '') + pct(ch.change) + '</span>' : '<span class="muted small">—</span>') + '</td><td class="n">' + np + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  return '<div class="scroll"><table class="stack"><thead><tr><th>Ingredient</th><th>Category</th><th class="n">Last purchased date</th><th class="n">Last purchased weight</th><th class="n">Last purchase cost</th><th class="n">Unit cost</th><th class="n">Price change</th><th class="n">Purchases</th><th class="n">Used in</th></tr></thead><tbody>' +
+    list.map(i => { const c = E.ingredientCost(i); const ch = E.priceChange(i); const np = (i.history || []).length; const nu = usage(i.id).length;
+      return '<tr class="click" data-act="ing-edit" data-id="' + esc(i.id) + '"><td><b>' + esc(i.name) + '</b></td><td>' + esc(i.category || '—') + '</td><td class="n">' + (i.purchaseDate ? fdate(i.purchaseDate) : '<span class="tag mid">no date</span>') + '</td><td class="n">' + qtyf(num(i.purchaseQty), i.purchaseUnit) + '</td><td class="n">' + rub(num(i.purchasePrice)) + '</td><td class="n">' + (c.ok ? rubg(c.effectiveCostPerBase) + '<span class="small muted">/' + per(c.baseUnit) + '</span>' : '<span class="tag bad">' + esc(c.errors[0].msg) + '</span>') + '</td><td class="n">' + (ch ? '<span class="tag ' + (ch.change > 0 ? 'bad' : 'ok') + '">' + (ch.change > 0 ? '+' : '') + pct(ch.change) + '</span>' : '<span class="muted small">—</span>') + '</td><td class="n">' + np + '</td><td class="n">' + nu + (nu === 1 ? ' recipe' : ' recipes') + '</td></tr>'; }).join('') + '</tbody></table></div>';
 }
 /* ---------- purchases & price history (shared by ingredients and packaging) ---------- */
 const RANGES = [['7', '1W', '1 week'], ['30', '1M', '1 month'], ['91', '3M', '3 months'], ['183', '6M', '6 months'], ['365', '1Y', '1 year'], ['1826', '5Y', '5 years'], ['all', 'All', 'all time']];
@@ -1509,15 +1521,17 @@ function itemDialog(id, afterSave, pack) {
   if (!isNew && !i.history.length && isNum(num(i.purchasePrice))) i.history.push({ id: uid('pu'), date: i.purchaseDate || null, purchaseQty: i.purchaseQty, purchaseUnit: i.purchaseUnit, purchasePrice: i.purchasePrice, supplier: i.supplier || '', note: '' });
   const used = isNew ? [] : usage(i.id); const what = pack ? 'Packaging item' : 'Ingredient';
   let editing = isNew ? {} : null, pending = null;
-  openDlg('<h2>' + (isNew ? 'New ' + what.toLowerCase() : esc(i.name)) + '</h2><form id="itF"><div class="fields">' +
+  openDlg('<h2>' + (isNew ? 'New ' + what.toLowerCase() : esc(i.name)) + '</h2><form id="itF">' +
+    '<div class="row" style="margin-bottom:10px" id="puAddRow"><button type="button" class="btn pri" data-pa="add">+ New purchase</button></div><div id="puEdit"></div>' +
+    '<div class="sec" style="margin-top:14px">Current prices</div><div class="fields" id="itCur"></div>' +
+    '<div class="fields" style="margin-top:16px">' +
     fld('Name *', 'name="name" required value="' + esc(i.name) + '"', pack ? 'e.g. 500 ml container, jar lid, gift box' : '') +
     (pack ? '' : '<label class="f"><span>Category</span><select name="category">' + ING_CATS.concat(i.category && !ING_CATS.includes(i.category) ? [i.category] : []).map(c => opt(c, c, i.category === c)).join('') + '</select></label>' +
       fld('Wastage, %', 'name="wastagePct" inputmode="decimal" value="' + esc(numOut(num(i.wastagePct))) + '"', 'peel and trim; the cost is spread over the usable weight') +
       fld('Weight of 1 piece, g', 'name="gramsPerUnit" inputmode="decimal" value="' + esc(numOut(num(i.gramsPerUnit))) + '"', 'for items bought by the piece: eggs, bananas') +
       fld('Density, g/ml', 'name="densityGPerMl" inputmode="decimal" value="' + esc(numOut(num(i.densityGPerMl))) + '"', 'only to convert ml ↔ g')) +
-    '</div><div class="fields" style="margin-top:12px" id="itCur"></div>' +
-    '<div class="sec" style="margin-top:22px">Purchases</div><p class="small muted" style="margin-top:0">Bought it again? Tap <b>+ New purchase</b> and enter the new price. Old prices stay in the list; the newest one is used for recipe costs.</p>' +
-    '<div class="row" style="margin-bottom:10px" id="puAddRow"><button type="button" class="btn pri sm" data-pa="add">+ New purchase</button></div><div id="puEdit"></div><div id="puList"></div>' +
+    '</div>' +
+    '<div class="sec" style="margin-top:22px">Purchases</div><p class="small muted" style="margin-top:0">Bought it again? Tap <b>+ New purchase</b> at the top. Old prices stay in this list; the newest one is used for recipe costs.</p><div id="puList"></div>' +
     '<label class="f" style="margin-top:16px"><span>Notes</span><textarea name="notes">' + esc(i.notes || '') + '</textarea></label>' +
     (used.length ? '<p class="small muted">Used in: ' + used.map(r => esc(r.name)).join(', ') + '. A new purchase changes their cost straight away.</p>' : '') +
     '<div class="sec" style="margin-top:22px">Price over time</div><div id="itChart"></div>' +
@@ -1594,7 +1608,7 @@ VIEWS.pricing = {
       '<div id="pcBody"></div></div>';
   },
   after() {
-    const list = () => { const L = recFilter(PC.q, PC.cat); $('#pcList').innerHTML = L.length ? '<div class="pills wrap" role="radiogroup" aria-label="Recipe" style="margin-bottom:0">' + L.map(r => '<button type="button" class="pill" role="radio" data-rec="' + esc(r.id) + '" aria-checked="' + (PC.src === r.id) + '"><i class="rd"></i>' + esc(r.name) + '</button>').join('') + '</div>' : '<p class="muted">No recipes found.</p>'; };
+    const list = () => { const L = recFilter(PC.q, PC.cat); $('#pcList').innerHTML = L.length ? '<div class="rblocks" role="radiogroup" aria-label="Recipe">' + L.map(r => { const c = analyze(r).c; return '<button type="button" class="rblock" role="radio" data-rec="' + esc(r.id) + '" aria-checked="' + (PC.src === r.id) + '"><b>' + esc(r.name) + '</b><span>' + esc(r.category || '') + (isNum(c.costPerGram) ? ' · ' + rub(c.costPerGram * 1000, 0) + '/kg' : '') + '</span></button>'; }).join('') + '</div>' : '<p class="muted">No recipes found.</p>'; };
     const body = () => {
       const el = $('#pcBody');
       if (!PC.src) { el.innerHTML = '<div class="card empty">Choose a recipe above to start.</div>'; return; }
