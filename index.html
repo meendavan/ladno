@@ -1344,8 +1344,9 @@ function lineFigures(l) {
 function orderTotals(o) {
   const F = o.lines.map(lineFigures), ok = F.every(f => f.ok);
   const sum = k => F.reduce((s, f) => s + (isNum(f[k]) ? f[k] : 0), 0);
-  const total = sum('total'), cost = sum('cost');
-  return { F, ok, items: F.reduce((s, f) => s + f.qty, 0), total, cost, profit: total - cost, margin: total > 0 ? (total - cost) / total : null };
+  const subtotal = sum('total'), cost = sum('cost'), discountPct = Math.min(100, Math.max(0, num(o.discountPct) || 0));
+  const discount = Math.round(subtotal * discountPct) / 100, total = subtotal - discount;
+  return { F, ok, items: F.reduce((s, f) => s + f.qty, 0), subtotal, discountPct, discount, total, cost, profit: total - cost, margin: total > 0 ? (total - cost) / total : null };
 }
 // ---------- Receipt (always in Russian; the app itself stays English) ----------
 const RU_ING = { 'almond flour': 'миндальная мука', 'baking powder': 'разрыхлитель', 'bananas': 'бананы', 'banana': 'бананы', 'bell pepper': 'болгарский перец', 'broccoli': 'брокколи', 'butter': 'сливочное масло', 'carrots': 'морковь', 'carrot': 'морковь', 'cauliflower': 'цветная капуста', 'cheese': 'сыр', 'chicken bones': 'куриный бульон', 'chicken breast': 'куриная грудка', 'chicken liver': 'куриная печень', 'chicken thighs': 'куриное бедро', 'chickpeas': 'нут', 'chocolate': 'шоколад', 'chocolate bar': 'шоколад', 'chocolate chips': 'шоколадные капли', 'chocolate decoration': 'шоколадный декор', 'cinnamon': 'корица', 'cocoa powder': 'какао', 'cottage cheese': 'творог', 'dark chocolate': 'тёмный шоколад', 'date syrup': 'финиковый сироп', 'dates': 'финики', 'eggs': 'яйца', 'egg': 'яйца', 'extra seasoning': 'специи', 'fermented milk': 'кефир', 'flour': 'пшеничная мука', 'flour (for dusting)': 'пшеничная мука', 'fresh cream': 'сливки', 'garlic': 'чеснок', 'ground beef': 'говяжий фарш', 'hazelnut': 'фундук', 'hazelnuts': 'фундук', 'lasagna pasta': 'листы для лазаньи', 'maple syrup': 'кленовый сироп', 'mayonnaise': 'майонез', 'milk': 'молоко', 'mushrooms': 'грибы', 'nuts (mixed)': 'орехи', 'nuts': 'орехи', 'onion': 'лук', 'pineapple': 'ананас', 'pistachio paste': 'фисташковая паста', 'raisins': 'изюм', 'raspberry': 'малина', 'rice': 'рис', 'seasoning': 'приправа', 'semolina': 'манная крупа', 'sugar': 'сахар', 'tomato paste': 'томатная паста', 'tomatoes': 'помидоры', 'vanilla': 'ваниль', 'vanilla sugar': 'ванильный сахар', 'vegetable oil': 'растительное масло', 'walnuts': 'грецкие орехи', 'white bread': 'белый хлеб', 'white chocolate': 'белый шоколад', 'zucchini': 'кабачок', 'salt': 'соль', 'water': 'вода', 'black pepper': 'чёрный перец', 'olive oil': 'оливковое масло', 'honey': 'мёд', 'lemon': 'лимон', 'potatoes': 'картофель', 'cabbage': 'капуста', 'beetroot': 'свёкла', 'dill': 'укроп', 'parsley': 'петрушка', 'sour cream': 'сметана', 'pork': 'свинина', 'beef': 'говядина', 'apples': 'яблоки', 'oats': 'овсяные хлопья', 'strawberry': 'клубника', 'blueberry': 'черника', 'condensed milk': 'сгущённое молоко', 'gelatin': 'желатин', 'yeast': 'дрожжи', 'buckwheat': 'гречка', 'pasta': 'макароны', 'peas': 'горошек', 'corn': 'кукуруза', 'cream cheese': 'сливочный сыр' };
@@ -1390,12 +1391,14 @@ VIEWS.order = {
           '<div class="row" style="justify-content:space-between;margin-top:8px"><span class="small muted">' + (l.priceEdited ? 'your price' : 'suggested at ' + pct(f.q && f.q.margin, 0) + ' margin') + '</span><b style="font-size:19px" data-lt>' + (isNum(f.total) ? rub(f.total) : '—') + '</b></div>' +
           '<details style="margin-top:8px"><summary class="small">Cost, ingredients and packaging</summary>' + det + '<button type="button" class="btn sm" data-ol="nutri" style="margin-top:10px">Ingredients &amp; nutrition</button></details></div>'; }).join('') + '</div>';
     };
+    const hero = T => '<small>Total for ' + numOut(T.items) + ' item' + (T.items === 1 ? '' : 's') + (T.discount ? ', after ' + numOut(T.discountPct) + ' % discount' : '') + '</small><div class="big">' + rub(T.total, 0) + '</div>' + (T.discount ? '<small>before discount ' + rub(T.subtotal, 0) + ' · discount −' + rub(T.discount) + '</small><br>' : '') + '<small>cost ' + rub(T.cost) + ' · gross profit ' + rub(T.profit) + ' · margin ' + pct(T.margin, 0) + '</small>';
     const totals = () => { const T = orderTotals(o);
-      $('#oTot').innerHTML = o.lines.length ? '<div class="price-hero" style="margin-bottom:14px"><small>Total for ' + numOut(T.items) + ' item' + (T.items === 1 ? '' : 's') + '</small><div class="big">' + rub(T.total, 0) + '</div><small>cost ' + rub(T.cost) + ' · gross profit ' + rub(T.profit) + ' · margin ' + pct(T.margin, 0) + '</small></div>' +
+      $('#oTot').innerHTML = o.lines.length ? '<div class="price-hero" id="oHero" style="margin-bottom:14px">' + hero(T) + '</div>' +
+        '<div class="card" style="margin-bottom:14px"><label class="f"><span>Discount on the whole order, %</span><input id="oDisc" inputmode="decimal" placeholder="0" value="' + esc(num(o.discountPct) ? numOut(num(o.discountPct)) : '') + '"></label><p class="small muted" style="margin:8px 0 0">Shown on the receipt. The sales log records the price after the discount.</p></div>' +
         (T.ok ? '' : msgs(['Some lines have no price: enter a price or complete the recipe costs.'], 'warn')) +
         '<div class="card"><label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="oIng"' + (o.showIngredients ? ' checked' : '') + ' style="width:22px;min-height:22px"> Show ingredients on the receipt</label>' +
         '<label class="row" style="flex-wrap:nowrap;margin-top:10px"><input type="checkbox" id="oNut"' + (o.showNutrition ? ' checked' : '') + ' style="width:22px;min-height:22px"> Show nutritional value on the receipt</label>' +
-        '<label class="row" style="flex-wrap:nowrap;margin-top:10px"><input type="checkbox" id="oSal"' + (o.toSales !== false ? ' checked' : '') + ' style="width:22px;min-height:22px"> Add this order to the sales log</label>' +
+        '<p class="small muted" style="margin:12px 0 0">Creating the receipt adds every item to the sales log automatically.</p>' +
         '<div class="row" style="margin-top:16px;flex-wrap:nowrap"><button type="button" class="btn" data-ol="clear">Clear</button><button type="button" class="btn pri" data-ol="done" style="flex:1">Create receipt</button></div></div>' : ''; };
     const past = () => { const P = Object.values(S.orders || {}).filter(x => !x.deleted).sort((a, b) => String(b.created).localeCompare(String(a.created))).slice(0, 15);
       $('#oPast').innerHTML = P.length ? '<div class="ilist">' + P.map(x => '<a class="it" href="#receipt-' + esc(x.id) + '" style="text-decoration:none;color:inherit"><span><b>' + esc(x.no) + '</b> · ' + fdate(x.date) + (x.customer ? ' · ' + esc(x.customer) : '') + '</span><span class="q">' + x.lines.reduce((s, l) => s + (num(l.qty) || 0), 0) + ' items</span><span class="c">' + rub(x.total, 0) + ' ›</span></a>').join('') + '</div>' : '<p class="small muted" style="margin:0">Receipts you create appear here.</p>'; };
@@ -1409,13 +1412,14 @@ VIEWS.order = {
       if (ex) ex.qty = (num(ex.qty) || 0) + 1; else o.lines.push({ id: uid('ol'), recipeId: r.id, qty: 1, weightG: w, unitPrice: null, priceEdited: false });
       all(); toast(r.name + ' added'); };
     const main = $('#main');
-    main.oninput = e => { const t = e.target, box = t.closest('[data-line]'); if (!box || !t.dataset.of) return; const l = o.lines[+box.dataset.line];
+    main.oninput = e => { const t = e.target, box = t.closest('[data-line]');
+      if (t.id === 'oDisc') { const v = num(t.value); o.discountPct = isNum(v) ? Math.min(100, Math.max(0, v)) : 0; saveDraft(); const h = $('#oHero'); if (h) h.innerHTML = hero(orderTotals(o)); return; } if (!box || !t.dataset.of) return; const l = o.lines[+box.dataset.line];
       if (t.dataset.of === 'unitPrice') { l.unitPrice = num(t.value); l.priceEdited = true; } else l[t.dataset.of] = num(t.value);
       const f = lineFigures(l); $('[data-lt]', box).textContent = isNum(f.total) ? rub(f.total) : '—';
       if (t.dataset.of === 'weightG' && !l.priceEdited) { const pi = $('[data-of=unitPrice]', box); if (pi) pi.value = numOut(isNum(f.unit) ? Math.round(f.unit * 100) / 100 : null); }
       saveDraft(); totals(); };
     main.onchange = e => { const t = e.target;
-      if (t.id === 'oIng') { o.showIngredients = t.checked; return saveDraft(); } if (t.id === 'oNut') { o.showNutrition = t.checked; return saveDraft(); } if (t.id === 'oSal') { o.toSales = t.checked; return saveDraft(); }
+      if (t.id === 'oIng') { o.showIngredients = t.checked; return saveDraft(); } if (t.id === 'oNut') { o.showNutrition = t.checked; return saveDraft(); } 
       if (t.dataset.of) { saveDraft(); lines(); list(); totals(); } };
     main.onclick = e => { const b = e.target.closest('[data-ol]'); if (!b) return; e.preventDefault(); const a = b.dataset.ol, box = b.closest('[data-line]'), l = box ? o.lines[+box.dataset.line] : null;
       if (a === 'plus') l.qty = (num(l.qty) || 0) + 1;
@@ -1452,10 +1456,11 @@ async function finishOrder() {
   const no = 'LADNO-' + String(S.settings.nextReceipt || 1).padStart(4, '0');
   const rec = { id: o.id, no, date: o.date || today(), customer: (o.customer || '').trim(), showIngredients: !!o.showIngredients, showNutrition: !!o.showNutrition, created: new Date().toISOString(), deleted: false,
     lines: o.lines.map((l, k) => { const f = T.F[k]; return { recipeId: l.recipeId, name: f.r.name, nameRu: ruRec(f.r), qty: num(l.qty), weightG: num(l.weightG), unitPrice: f.unit, total: f.total, cost: f.cost, ingredients: labelIngredients(f.r), nutrition: (() => { const n = recNutrition(f.r); return n.ok ? n.per100 : null; })() }; }),
-    total: T.total, cost: T.cost, phone: S.settings.businessPhone || PHONE_DEFAULT };
+    subtotal: T.subtotal, discountPct: T.discountPct, discount: T.discount, total: T.total, cost: T.cost, phone: S.settings.businessPhone || PHONE_DEFAULT };
   await put('orders', rec);
-  if (o.toSales !== false) for (const [k, l] of o.lines.entries()) { const f = T.F[k], c = f.q.c;
-    await put('sales', { id: uid('s'), date: rec.date, recipeId: l.recipeId, productName: f.r.name, weightG: num(l.weightG) * num(l.qty), items: num(l.qty), costPerGram: c.costPerGram, packagingCost: (c.packagingPerItem || 0) * num(l.qty), price: f.total, note: 'Order ' + no + (rec.customer ? ', ' + rec.customer : ''), orderId: rec.id, deleted: false, created: rec.created }); }
+  const keep = 1 - T.discountPct / 100;
+  for (const [k, l] of o.lines.entries()) { const f = T.F[k], c = f.q.c;
+    await put('sales', { id: uid('s'), date: rec.date, recipeId: l.recipeId, productName: f.r.name, weightG: num(l.weightG) * num(l.qty), items: num(l.qty), costPerGram: c.costPerGram, packagingCost: (c.packagingPerItem || 0) * num(l.qty), price: Math.round(f.total * keep * 100) / 100, note: 'Order ' + no + (T.discount ? ', ' + numOut(T.discountPct) + ' % discount' : '') + (rec.customer ? ', ' + rec.customer : ''), orderId: rec.id, deleted: false, created: rec.created }); }
   await putSettings({ nextReceipt: (S.settings.nextReceipt || 1) + 1 });
   ORD = newOrder(); saveDraft(); location.hash = '#receipt-' + rec.id;
 }
@@ -1508,6 +1513,12 @@ async function drawReceipt(o) {
       y += 30; box(P, top, TW, y - top, 24, C.porcelain);
     }
   });
+  // Discount
+  if (num(o.discount) > 0) {
+    y += 40; line(P, W - P, C.stone); y += 52; text('Сумма', P, 27, { color: C.soft }); text(rubRu(o.subtotal), W - P, 27, { align: 'right', color: C.ink });
+    y += 46; text('Скидка ' + nRu(num(o.discountPct), num(o.discountPct) % 1 ? 1 : 0) + ' %', P, 27, { color: C.terra, w: 600 }); text('−' + rubRu(o.discount), W - P, 27, { align: 'right', color: C.terra, w: 600 });
+    y -= 20;
+  }
   // Total
   y += 56; const tTop = y; y += 62; text('Итого', P + 36, 32, { color: '#ffffff', w: 500 }); text(rubRu(o.total), W - P - 36, 44, { align: 'right', color: '#ffffff', w: 700 }); y += 38; box(P, tTop, CW, y - tTop, 26, C.green);
   if (o.showNutrition) { y += 22; para('Пищевая ценность рассчитана по составу продуктов и является ориентировочной.', 20, '#8a8f85', CW, P, 1.5); }
