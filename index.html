@@ -202,9 +202,9 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
  </div>
  <nav id="nav" class="tabs" aria-label="Sections">
   <a href="#recipes" data-v="recipes">Recipes</a>
+  <a href="#ingredients" data-v="ingredients">Ingredients</a>
   <a href="#pricing" data-v="pricing">Pricing</a>
   <a href="#home" data-v="home">Overview</a>
-  <a href="#ingredients" data-v="ingredients">Ingredients</a>
   <a href="#packaging" data-v="packaging">Packaging</a>
   <a href="#sales" data-v="sales">Sales</a>
   <a href="#analytics" data-v="analytics">Insights</a>
@@ -336,6 +336,27 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
   // Older data kept the same product as several ingredients ("Milk (1000 g · ₽95)", ...), one per price.
   // This turns each such group into ONE ingredient whose purchases hold every price. Nothing is thrown away:
   // the other records are kept in the bin with mergedInto, and recipes are pointed at the combined ingredient.
+  /* Price watch: what the latest price change of an item costs per batch of each recipe that uses it,
+   * and what the cheapest purchase so far would save. Packaging is counted per item sold. */
+  function priceImpact(ing, recipes, ingredients) {
+    var h = purchases(ing), w = num(ing.wastagePct) || 0, f = 1 / (1 - w / 100);
+    var cost = function (p) { var c = ingredientCost({ kind: ing.kind, purchaseQty: p.purchaseQty, purchaseUnit: p.purchaseUnit, purchasePrice: p.purchasePrice }); return c.ok ? { cpb: c.costPerBase * f, unit: c.baseUnit, p: p } : null; };
+    var pts = h.map(cost).filter(Boolean); if (!pts.length) return null;
+    var cur = pts[pts.length - 1], same = pts.filter(function (x) { return x.unit === cur.unit; });
+    var prev = same.length >= 2 ? same[same.length - 2] : null, first = same[0];
+    var low = same.reduce(function (a, b) { return b.cpb < a.cpb ? b : a; });
+    var out = { id: ing.id, name: ing.name, unit: cur.unit, current: cur.cpb, currentDate: cur.p.date || null, currentSupplier: cur.p.supplier || '', purchases: h.length,
+      previous: prev ? prev.cpb : null, previousDate: prev ? (prev.p.date || null) : null, dated: !!(cur.p.date && (!prev || prev.p.date)), change: prev && prev.cpb ? cur.cpb / prev.cpb - 1 : null, sinceFirst: same.length >= 2 && first.cpb ? cur.cpb / first.cpb - 1 : null,
+      lowest: low.cpb, lowestSupplier: low.p.supplier || '', lowestDate: low.p.date || null, uses: [], extraPerBatch: 0, savingPerBatch: 0 };
+    Object.keys(recipes).forEach(function (id) { var r = recipes[id]; if (r.deleted || r.archived) return; var q = 0, items = null;
+      if (ing.kind === 'packaging') { (r.packaging || []).forEach(function (pl) { if (pl.refId === ing.id && isNum(num(pl.unitsPerItem))) q += num(pl.unitsPerItem); });
+        if (q) { var c = calcRecipe(r, { ingredients: ingredients, recipes: recipes }); items = isNum(c.portions) ? c.portions : 1; q = q * items; } }
+      else (r.lines || []).forEach(function (l) { if (l.kind === 'recipe' || l.refId !== ing.id) return; var cv = convertToBase(num(l.qty), l.unit, Object.assign({}, ing, { purchaseUnit: cur.p.purchaseUnit })); if (cv.ok) q += cv.value; });
+      if (!q) return;
+      var u = { id: r.id, name: r.name, qty: q, costNow: q * cur.cpb, extra: prev ? q * (cur.cpb - prev.cpb) : 0, saving: q * (cur.cpb - low.cpb) };
+      out.uses.push(u); out.extraPerBatch += u.extra; out.savingPerBatch += u.saving; });
+    return out;
+  }
   var NAME_WITH_PRICE = /^(.*\S)\s*\((?:[^()]*·[^()]*|[^()]*₽[^()]*)\)\s*$/;
   function nameHasPrice(name) { return NAME_WITH_PRICE.test(name || ''); }
   function consolidateIngredients(data, now) {
@@ -669,7 +690,7 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
 
   return {
     UNITS: UNITS, COST_CATS: COST_CATS, num: num, isNum: isNum, baseUnitOf: baseUnitOf, toGrams: toGrams, convertToBase: convertToBase,
-    ingredientCost: ingredientCost, priceChange: priceChange, purchases: purchases, purchaseOf: purchaseOf, syncCurrent: syncCurrent, priceSeries: priceSeries, priceTrend: priceTrend, consolidateIngredients: consolidateIngredients, nameHasPrice: nameHasPrice, addDays: addDays, costCatLabel: costCatLabel, calcRecipe: calcRecipe,
+    ingredientCost: ingredientCost, priceChange: priceChange, purchases: purchases, purchaseOf: purchaseOf, syncCurrent: syncCurrent, priceSeries: priceSeries, priceTrend: priceTrend, consolidateIngredients: consolidateIngredients, nameHasPrice: nameHasPrice, priceImpact: priceImpact, addDays: addDays, costCatLabel: costCatLabel, calcRecipe: calcRecipe,
     marginToMarkup: marginToMarkup, markupToMargin: markupToMargin, validatePct: validatePct, priceFromCost: priceFromCost,
     analyzePrice: analyzePrice, roundPrice: roundPrice, priceRecipe: priceRecipe, scenarioTable: scenarioTable,
     sensitivity: sensitivity, costDrivers: costDrivers, assess: assess, saleFigures: saleFigures, aggregateSales: aggregateSales
@@ -908,6 +929,15 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
     E.consolidateIngredients(d2);
     t('Name with weight and price, without a group, still becomes plain "Eggs"', d2.ingredients.e1.name + ' ' + d2.ingredients.e1.history.length, 'Eggs 2');
     t('A normal name in brackets is left alone', d2.ingredients.k.name, 'Flour (for dusting)');
+    // 20. Price watch
+    var bt = { id: 'bt', kind: 'ingredient', name: 'Butter', history: [
+      { id: 'a', date: '2026-10-01', purchaseQty: 500, purchaseUnit: 'g', purchasePrice: 250, supplier: 'Market' },
+      { id: 'b', date: '2026-11-01', purchaseQty: 500, purchaseUnit: 'g', purchasePrice: 300, supplier: 'Shop' }] };
+    var pi = E.priceImpact(bt, { cake: { id: 'cake', name: 'Cake', lines: [{ id: 'x', kind: 'ingredient', refId: 'bt', qty: 0.2, unit: 'kg' }], finishedWeight: 500 } }, { bt: bt });
+    t('Price watch: +20 % since the last purchase', pi.change, 0.2);
+    t('… costs ₽20 more per batch (200 g × ₽0.10)', pi.extraPerBatch, 20);
+    t('… cheapest so far was the Market', pi.lowestSupplier, 'Market');
+    t('… buying there again would save ₽20 per batch', pi.savingPerBatch, 20);
     return out;
   };
 });
@@ -1202,7 +1232,7 @@ function recFilter(q, cat) {
 VIEWS.recipes = {
   render() {
     const n = live(S.rec).filter(r => !r.archived).length;
-    return '<div class="narrow"><div class="top"><div><h1>Recipes</h1><p>' + n + ' recipes. Tap one to see its costs and latest sale.</p></div><a class="btn pri" href="#recipe-new">+ Add new recipe</a></div>' +
+    return '<div class="narrow"><a class="btn pri" href="#recipe-new" style="margin-bottom:16px">+ Add new recipe</a>' +
       '<input id="rq" type="search" placeholder="Search by name" value="' + esc(RF.q) + '" aria-label="Search recipes by name" style="margin-bottom:14px">' +
       '<div id="rcats">' + catPills(RF.cat, true) + '</div><div id="rlist" class="rlist"></div>' +
       '<a class="btn pri wide" href="#recipe-new" style="margin-top:22px">+ Add new recipe</a></div>';
@@ -1387,11 +1417,29 @@ function makeEditor(d, srcId) {
 const IF = { q: '', cat: '' };
 VIEWS.ingredients = {
   render() {
-    return '<div class="top"><div><h1>Ingredients</h1><p>Purchase prices drive every calculation. A new price updates current recipes straight away; past sales keep the cost recorded on the day.</p></div><button class="btn pri" data-act="ing-new">Add ingredient</button></div>' +
+    return '<div class="top"><div><h1>Ingredients</h1><p>Each time you buy, add a new purchase on the ingredient. Old prices are never overwritten.</p></div><button class="btn pri" data-act="ing-new">Add ingredient</button></div>' + priceWatch() +
       '<div class="card"><div class="row" style="margin-bottom:12px"><input id="iq" type="search" placeholder="Search" value="' + esc(IF.q) + '" style="max-width:320px"><select id="icat" style="max-width:260px">' + opt('', 'All categories') + ING_CATS.map(c => opt(c, c, IF.cat === c)).join('') + '</select><span class="spacer"></span><span class="small muted" id="icount"></span></div><div id="ilist"></div></div>';
   },
   after() { const upd = () => { IF.q = $('#iq').value; IF.cat = $('#icat').value; $('#ilist').innerHTML = ingTable(); }; $('#iq').oninput = upd; $('#icat').onchange = upd; upd(); }
 };
+const PW = { all: false };
+function priceWatch() {
+  const all = live(S.ing).map(i => E.priceImpact(i, S.rec, S.ing)).filter(x => x && x.uses.length && x.purchases > 1);
+  const L = all.filter(x => x.dated), undated = all.length - L.length;
+  const up = L.filter(x => x.extraPerBatch > 0.005).sort((a, b) => b.extraPerBatch - a.extraPerBatch);
+  const save = L.filter(x => x.savingPerBatch > 0.005).sort((a, b) => b.savingPerBatch - a.savingPerBatch);
+  const lab = x => x.unit === 'pcs' ? 'per piece' : x.unit === 'ml' ? 'per litre' : 'per kg', mul = x => x.unit === 'pcs' ? 1 : 1000;
+  const who = (s, d) => [s || 'supplier not recorded', d ? fdate(d) : ''].filter(Boolean).join(', ');
+  const row = (x, body) => '<button type="button" class="rcard" style="width:100%;text-align:left" data-act="ing-edit" data-id="' + esc(x.id) + '"><div><div class="nm">' + esc(x.name) + '</div><div class="meta">' + body + '</div></div><span class="chev" aria-hidden="true">›</span></button>';
+  const n = PW.all ? 99 : 5;
+  let h = '<div class="card" style="margin-bottom:18px"><h2>Price watch</h2><p class="small muted" style="margin-top:0">Which price rises cost you the most, and where you bought cheapest. Amounts are for one batch of each recipe that uses the item.</p>';
+  const note = undated ? '<p class="small muted" style="margin-bottom:0">' + undated + ' ingredient' + (undated === 1 ? ' has' : 's have') + ' several prices without dates, so it is not yet clear which is the newest. Add the dates on their purchases to include them here.</p>' : '';
+  if (!L.length) return h + '<p class="muted">Nothing to compare yet. As you add new purchases with their dates, ingredients that got more expensive show up here.</p>' + note + '</div>';
+  h += '<div class="sec">Costing you more since the last purchase</div>' + (up.length ? '<div class="rlist">' + up.slice(0, n).map(x => row(x, '<b style="color:var(--terracotta)">+' + pct(x.change, 0) + '</b> · ' + rub(x.current * mul(x), 2) + ' ' + lab(x) + ' (was ' + rub(x.previous * mul(x), 2) + ')<br><b>' + rub(x.extraPerBatch) + ' more per batch</b> in ' + x.uses.map(u => esc(u.name)).join(', '))).join('') + '</div>' : '<p class="small muted">No price rises since the last purchases.</p>') +
+    '<div class="sec" style="margin-top:16px">Cheaper options you have used before</div>' + (save.length ? '<div class="rlist">' + save.slice(0, n).map(x => row(x, 'Now ' + rub(x.current * mul(x), 2) + ' ' + lab(x) + ' from ' + esc(who(x.currentSupplier, x.currentDate)) + '<br>Cheapest: <b>' + rub(x.lowest * mul(x), 2) + '</b> from ' + esc(who(x.lowestSupplier, x.lowestDate)) + ' · <b style="color:var(--botanical)">saves ' + rub(x.savingPerBatch) + ' per batch</b>')).join('') + '</div>' : '<p class="small muted">You are already paying the lowest price you have recorded for everything.</p>');
+  if (up.length > 5 || save.length > 5) h += '<button type="button" class="btn sm" data-act="pw-all" style="margin-top:8px">' + (PW.all ? 'Show less' : 'Show all') + '</button>';
+  return h + note + '</div>';
+}
 function ingTable() {
   const q = IF.q.trim().toLowerCase(), all = liveIng();
   const list = all.filter(i => (!q || (i.name + ' ' + (i.supplier || '') + ' ' + (i.notes || '')).toLowerCase().includes(q)) && (!IF.cat || i.category === IF.cat)).sort(byName);
@@ -1411,17 +1459,17 @@ function purchaseRows(i, pack) {
   if (!h.length) return '<p class="muted small">No purchases yet.</p>';
   return '<div class="scroll"><table class="stack"><thead><tr><th>Date bought</th><th class="n">' + (pack ? 'Units' : 'Bought') + '</th><th class="n">Paid</th><th class="n">' + (pack ? 'Per unit' : 'Per gram') + '</th><th>Supplier · note</th><th></th></tr></thead><tbody>' +
     h.map(p => { const c = E.ingredientCost({ kind: i.kind, purchaseQty: p.purchaseQty, purchaseUnit: p.purchaseUnit, purchasePrice: p.purchasePrice });
-      return '<tr' + (p === cur ? ' style="font-weight:600"' : '') + '><td>' + (p.date ? fdate(p.date) : '<span class="tag mid">no date</span>') + (p === cur ? '<br><span class="tag ok">current price</span>' : '') + '</td><td class="n">' + (pack ? numOut(num(p.purchaseQty)) : qtyf(num(p.purchaseQty), p.purchaseUnit)) + '</td><td class="n">' + rub(num(p.purchasePrice)) + '</td><td class="n">' + (c.ok ? rub(c.costPerBase, 4) : '<span class="tag bad">' + esc(c.errors[0].msg) + '</span>') + '</td><td class="small">' + esc([p.supplier, p.note].filter(Boolean).join(' · ') || '—') + '</td><td class="n" style="white-space:nowrap"><button type="button" class="btn sm" data-pa="edit" data-pid="' + esc(p.id) + '">Edit</button> <button type="button" class="btn sm" data-pa="del" data-pid="' + esc(p.id) + '">Remove</button></td></tr>'; }).join('') + '</tbody></table></div>';
+      return '<tr' + (p === cur ? ' style="font-weight:600"' : '') + '><td>' + (p.date ? fdate(p.date) : '<span class="tag mid">no date</span>') + (p === cur ? '<br><span class="tag ok">current price</span>' : '') + '</td><td class="n">' + (pack ? numOut(num(p.purchaseQty)) : qtyf(num(p.purchaseQty), p.purchaseUnit)) + '</td><td class="n">' + rub(num(p.purchasePrice)) + '</td><td class="n">' + (c.ok ? rub(c.costPerBase, 4) : '<span class="tag bad">' + esc(c.errors[0].msg) + '</span>') + '</td><td class="small">' + esc([p.supplier, p.note].filter(Boolean).join(' · ') || '—') + '</td><td class="n" style="white-space:nowrap"><button type="button" class="btn sm" data-pa="edit" data-pid="' + esc(p.id) + '" title="Only to fix a typing mistake">Correct</button> <button type="button" class="btn sm" data-pa="del" data-pid="' + esc(p.id) + '">Remove</button></td></tr>'; }).join('') + '</tbody></table></div>';
 }
 function purchaseForm(p, pack) {
   p = p || { date: today(), purchaseUnit: pack ? 'pcs' : 'g' };
-  return '<div class="card" style="background:var(--calc);box-shadow:none;margin-top:12px" id="puF" data-pid="' + esc(p.id || '') + '"><h3 style="margin-top:0">' + (p.id ? 'Edit purchase' : 'New purchase') + '</h3><div class="fields">' +
+  return '<div class="card" style="background:var(--calc);box-shadow:none;margin-top:12px" id="puF" data-pid="' + esc(p.id || '') + '"><h3 style="margin-top:0">' + (p.id ? 'Correct a mistake in this purchase' : 'New purchase') + '</h3>' + (p.id ? '<p class="small muted" style="margin-top:0">Only for typing mistakes. If the price changed, cancel and add a new purchase instead.</p>' : '') + '<div class="fields">' +
     fld('Date bought *', 'data-pf="date" type="date" value="' + esc(p.date || '') + '"') +
     (pack ? fld('Units bought *', 'data-pf="purchaseQty" inputmode="decimal" value="' + esc(numOut(num(p.purchaseQty))) + '"') :
       fld('Amount bought *', 'data-pf="purchaseQty" inputmode="decimal" value="' + esc(numOut(num(p.purchaseQty))) + '"') + '<label class="f"><span>Unit</span><select data-pf="purchaseUnit">' + Object.keys(E.UNITS).map(u => opt(u, E.UNITS[u].label, p.purchaseUnit === u)).join('') + '</select></label>') +
     fld((pack ? 'Total paid' : 'Price paid') + ', ₽ *', 'data-pf="purchasePrice" inputmode="decimal" value="' + esc(numOut(num(p.purchasePrice))) + '"') +
     fld('Supplier', 'data-pf="supplier" value="' + esc(p.supplier || '') + '"') + fld('Note', 'data-pf="note" value="' + esc(p.note || '') + '"', 'e.g. promotion, new brand, bigger pack') +
-    '</div><div class="row" style="margin-top:12px;justify-content:flex-end"><button type="button" class="btn sm" data-pa="cancel">Cancel</button><button type="button" class="btn sm pri" data-pa="keep">' + (p.id ? 'Update purchase' : 'Add purchase') + '</button></div></div>';
+    '</div><div class="row" style="margin-top:12px;justify-content:flex-end"><button type="button" class="btn sm" data-pa="cancel">Cancel</button><button type="button" class="btn sm pri" data-pa="keep">' + (p.id ? 'Save correction' : 'Add purchase') + '</button></div></div>';
 }
 function readPurchase(pack) {
   const o = {}; $$('#puF [data-pf]').forEach(x => o[x.dataset.pf] = x.value);
@@ -1468,8 +1516,8 @@ function itemDialog(id, afterSave, pack) {
       fld('Weight of 1 piece, g', 'name="gramsPerUnit" inputmode="decimal" value="' + esc(numOut(num(i.gramsPerUnit))) + '"', 'for items bought by the piece: eggs, bananas') +
       fld('Density, g/ml', 'name="densityGPerMl" inputmode="decimal" value="' + esc(numOut(num(i.densityGPerMl))) + '"', 'only to convert ml ↔ g')) +
     '</div><div class="fields" style="margin-top:12px" id="itCur"></div>' +
-    '<div class="sec" style="margin-top:22px">Purchases</div><p class="small muted" style="margin-top:0">Every purchase is kept with its date and price. The most recent one is used for recipe costs; past sales keep the cost of their own day.</p><div id="puList"></div><div id="puEdit"></div>' +
-    '<div class="row" style="margin-top:10px" id="puAddRow"><button type="button" class="btn sm" data-pa="add">+ Add purchase</button></div>' +
+    '<div class="sec" style="margin-top:22px">Purchases</div><p class="small muted" style="margin-top:0">Bought it again? Tap <b>+ New purchase</b> and enter the new price. Old prices stay in the list; the newest one is used for recipe costs.</p>' +
+    '<div class="row" style="margin-bottom:10px" id="puAddRow"><button type="button" class="btn pri sm" data-pa="add">+ New purchase</button></div><div id="puEdit"></div><div id="puList"></div>' +
     '<label class="f" style="margin-top:16px"><span>Notes</span><textarea name="notes">' + esc(i.notes || '') + '</textarea></label>' +
     (used.length ? '<p class="small muted">Used in: ' + used.map(r => esc(r.name)).join(', ') + '. A new purchase changes their cost straight away.</p>' : '') +
     '<div class="sec" style="margin-top:22px">Price over time</div><div id="itChart"></div>' +
@@ -1841,6 +1889,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.go && !e.target.closest('a,button')) { location.hash = t.dataset.go; return; }
   const a = t.dataset.act; if (!a) return;
   if (a === 'dlg-close') return closeDlg();
+  if (a === 'pw-all') { PW.all = !PW.all; return render(); }
   if (a === 'ing-new') return ingDialog(null);
   if (a === 'pack-new') return packDialog(null);
   if (a === 'ing-edit') return ingDialog(t.dataset.id);
