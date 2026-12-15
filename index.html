@@ -226,6 +226,7 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
   <a href="#home" data-v="home">Overview</a>
   <a href="#analytics" data-v="analytics">Insights</a>
   <a href="#sales" data-v="sales">Sales</a>
+  <a href="#discounts" data-v="discounts">Discounts</a>
  </nav>
 </div></header>
 <main id="main"><div class="empty">Loading…</div></main>
@@ -1348,6 +1349,69 @@ function orderTotals(o) {
   const discount = Math.round(subtotal * discountPct) / 100, total = subtotal - discount;
   return { F, ok, items: F.reduce((s, f) => s + f.qty, 0), subtotal, discountPct, discount, total, cost, profit: total - cost, margin: total > 0 ? (total - cost) / total : null };
 }
+// ---------- Discounts (holidays, memorable dates, valued customers) ----------
+// A discount: { id, name, nameRu, pct, kind: 'holiday'|'customer', rule: {t:'fixed', from:'MM-DD', to:'MM-DD'} | {t:'easter', from:-55, to:-49} | {t:'lastSun', m:11, before:3}, on }
+function orthodoxEaster(y) { const a = y % 4, b = y % 7, c = y % 19, d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7, m = Math.floor((d + e + 114) / 31), day = ((d + e + 114) % 31) + 1; const jul = new Date(y, m - 1, day); jul.setDate(jul.getDate() + 13); return jul; }
+const DISC_DEFAULTS = [
+  ['New Year', 'Новый год', '12-25', '01-08'], ['Old New Year', 'Старый Новый год', '01-13', '01-14'], ['Orthodox Christmas', 'Рождество', '01-06', '01-08'], ["Tatiana's Day", 'Татьянин день', '01-25', '01-25'],
+  ["Valentine's Day", 'День святого Валентина', '02-12', '02-14'], ['Defender of the Fatherland Day', 'День защитника Отечества', '02-20', '02-23'], ['Maslenitsa', 'Масленица', -55, -49], ["International Women's Day", '8 Марта', '03-05', '03-08'],
+  ['Easter', 'Пасха', -2, 1], ['Spring and Labour Day', 'Праздник Весны и Труда', '04-29', '05-01'], ['Victory Day', 'День Победы', '05-07', '05-09'], ['Russia Day', 'День России', '06-10', '06-12'],
+  ['Day of Family, Love and Fidelity', 'День семьи, любви и верности', '07-06', '07-08'], ['Knowledge Day', 'День знаний', '09-01', '09-01'], ["Teachers' Day", 'День учителя', '10-03', '10-05'], ['National Unity Day', 'День народного единства', '11-02', '11-04'],
+  ["Mother's Day", 'День матери', 'lastSun', 11]];
+function discDefaults() {
+  const L = DISC_DEFAULTS.map(([name, nameRu, a, b], k) => ({ id: 'd-' + k, name, nameRu, pct: 10, kind: 'holiday', on: true,
+    rule: a === 'lastSun' ? { t: 'lastSun', m: b, before: 3 } : typeof a === 'number' ? { t: 'easter', from: a, to: b } : { t: 'fixed', from: a, to: b } }));
+  L.push({ id: 'd-valued', name: 'Valued customer', nameRu: 'Постоянному клиенту', pct: 5, kind: 'customer', on: true, rule: null });
+  L.push({ id: 'd-birthday', name: "Customer's birthday", nameRu: 'В день рождения', pct: 15, kind: 'customer', on: true, rule: null });
+  return L;
+}
+const discounts = () => { if (!Array.isArray(S.settings.discounts)) S.settings.discounts = discDefaults(); return S.settings.discounts; };
+const saveDiscounts = L => putSettings({ discounts: L });
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+// The date window of a discount around a given day (this year's or the one crossing New Year).
+function discWindow(d, dateStr) {
+  if (!d.rule) return null; const t = new Date(String(dateStr || today()).slice(0, 10) + 'T12:00:00'), y = t.getFullYear(), R = d.rule;
+  const win = yr => { if (R.t === 'easter') { const e = orthodoxEaster(yr); return [addDays(e, R.from), addDays(e, R.to)]; }
+    if (R.t === 'lastSun') { const last = new Date(yr, R.m, 0); const s = addDays(last, -last.getDay()); return [addDays(s, -(R.before || 0)), s]; }
+    const [fm, fd] = R.from.split('-').map(Number), [tm, td] = R.to.split('-').map(Number); const a = new Date(yr, fm - 1, fd), b = new Date(yr, tm - 1, td); if (b < a) b.setFullYear(yr + 1); return [a, b]; };
+  for (const yr of [y - 1, y, y + 1]) { const [a, b] = win(yr); a.setHours(0); b.setHours(23, 59); if (t >= a && t <= b) return { a, b, now: true }; }
+  for (const yr of [y, y + 1]) { const [a, b] = win(yr); a.setHours(0); if (a > t) return { a, b, now: false }; }
+  return null;
+}
+const discWhen = d => { if (!d.rule) return 'any day'; const w = discWindow(d); if (!w) return ''; const f = x => x.getDate() + ' ' + MON[x.getMonth()]; return (w.now ? 'on now · ' : '') + (ymd(w.a) === ymd(w.b) ? f(w.a) : f(w.a) + ' – ' + f(w.b)) + (w.now ? '' : ' ' + w.a.getFullYear()); };
+const discActiveOn = (d, date) => { const w = d.rule && discWindow(d, date); return !!(w && w.now); };
+
+VIEWS.discounts = {
+  render() {
+    const L = discounts(), cust = L.filter(d => d.kind === 'customer'), hol = L.filter(d => d.kind !== 'customer').map(d => ({ d, w: discWindow(d) })).sort((x, y) => (y.w && y.w.now) - (x.w && x.w.now) || (x.w ? x.w.a : 0) - (y.w ? y.w.a : 0));
+    const row = d => '<button type="button" class="rblock" data-dd="' + esc(d.id) + '"' + (d.on ? '' : ' style="opacity:.55"') + '><b>' + esc(d.name) + '</b><span>' + (d.on ? numOut(num(d.pct)) + ' % off' : 'switched off') + ' · ' + esc(discWhen(d)) + '</span></button>';
+    return '<div class="row" style="margin-bottom:18px;flex-wrap:nowrap"><button type="button" class="btn pri" data-dd="new">+ New discount</button></div>' +
+      '<div class="card" style="margin-bottom:16px"><h2>Customer discounts</h2><p class="small muted">Use these any day, for example for a regular customer.</p><div class="rblocks">' + cust.map(row).join('') + '</div></div>' +
+      '<div class="card"><h2>Holidays and memorable dates</h2><p class="small muted">During these dates the Order tab suggests the discount. Tap one to change the percentage or dates, or switch it off.</p><div class="rblocks">' + hol.map(x => row(x.d)).join('') + '</div></div>';
+  },
+  after() { $('#main').onclick = e => { const b = e.target.closest('[data-dd]'); if (!b) return; discountDialog(b.dataset.dd === 'new' ? null : b.dataset.dd); }; }
+};
+function discountDialog(id) {
+  const L = discounts(), isNew = !id, d = isNew ? { id: uid('d'), name: '', nameRu: '', pct: 10, kind: 'holiday', on: true, rule: { t: 'fixed', from: today().slice(5), to: today().slice(5) } } : clone(L.find(x => x.id === id));
+  const mmdd = v => '2000-' + v; const fixed = d.rule && d.rule.t === 'fixed';
+  openDlg('<h2>' + (isNew ? 'New discount' : esc(d.name)) + '</h2><form id="ddF"><div class="fields">' +
+    fld('Name *', 'name="name" required value="' + esc(d.name) + '"') + fld('Name on receipts (Russian)', 'name="nameRu" value="' + esc(d.nameRu || '') + '"', 'shown next to "Скидка" on the receipt') +
+    fld('Discount, %', 'name="pct" inputmode="decimal" required value="' + esc(numOut(num(d.pct))) + '"') +
+    '<label class="f"><span>Type</span><select name="kind">' + opt('holiday', 'Holiday or date', d.kind !== 'customer') + opt('customer', 'Customer (any day)', d.kind === 'customer') + '</select></label>' +
+    (d.rule && !fixed ? '<p class="small muted" style="grid-column:1/-1;margin:0">The dates move each year (' + esc(discWhen(d)) + '); the app works them out.</p>' :
+      fld('From', 'name="from" type="date" value="' + esc(fixed ? mmdd(d.rule.from) : '') + '"', 'only day and month count; it repeats every year') + fld('To', 'name="to" type="date" value="' + esc(fixed ? mmdd(d.rule.to) : '') + '"')) +
+    '<label class="row" style="flex-wrap:nowrap;grid-column:1/-1"><input type="checkbox" name="on"' + (d.on ? ' checked' : '') + ' style="width:22px;min-height:22px"> Switched on</label></div>' +
+    '<div class="row dlgact" style="margin-top:18px;justify-content:space-between">' + (isNew ? '<span></span>' : '<button type="button" class="btn" id="ddDel">Delete</button>') + '<div class="row"><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Save</button></div></div></form>', () => {
+      $('#ddF').onsubmit = e => { e.preventDefault(); const o = Object.fromEntries(new FormData(e.target)); const pct = num(o.pct);
+        if (!(pct > 0 && pct <= 100)) return toast('Enter a discount between 1 and 100 %', 1);
+        Object.assign(d, { name: o.name.trim(), nameRu: (o.nameRu || '').trim(), pct, kind: o.kind, on: !!o.on });
+        if (d.kind === 'customer') d.rule = null; else if (!d.rule || d.rule.t === 'fixed') { if (!o.from) return toast('Choose the dates', 1); d.rule = { t: 'fixed', from: o.from.slice(5), to: (o.to || o.from).slice(5) }; }
+        const N = discounts().slice(); const k = N.findIndex(x => x.id === d.id); if (k >= 0) N[k] = d; else N.push(d);
+        saveDiscounts(N).then(() => { closeDlg(); toast('Saved'); render(); }); };
+      const del = $('#ddDel'); if (del) del.onclick = () => saveDiscounts(discounts().filter(x => x.id !== d.id)).then(() => { closeDlg(); toast('Deleted'); render(); });
+    });
+}
 // ---------- Receipt (always in Russian; the app itself stays English) ----------
 const RU_ING = { 'almond flour': 'миндальная мука', 'baking powder': 'разрыхлитель', 'bananas': 'бананы', 'banana': 'бананы', 'bell pepper': 'болгарский перец', 'broccoli': 'брокколи', 'butter': 'сливочное масло', 'carrots': 'морковь', 'carrot': 'морковь', 'cauliflower': 'цветная капуста', 'cheese': 'сыр', 'chicken bones': 'куриный бульон', 'chicken breast': 'куриная грудка', 'chicken liver': 'куриная печень', 'chicken thighs': 'куриное бедро', 'chickpeas': 'нут', 'chocolate': 'шоколад', 'chocolate bar': 'шоколад', 'chocolate chips': 'шоколадные капли', 'chocolate decoration': 'шоколадный декор', 'cinnamon': 'корица', 'cocoa powder': 'какао', 'cottage cheese': 'творог', 'dark chocolate': 'тёмный шоколад', 'date syrup': 'финиковый сироп', 'dates': 'финики', 'eggs': 'яйца', 'egg': 'яйца', 'extra seasoning': 'специи', 'fermented milk': 'кефир', 'flour': 'пшеничная мука', 'flour (for dusting)': 'пшеничная мука', 'fresh cream': 'сливки', 'garlic': 'чеснок', 'ground beef': 'говяжий фарш', 'hazelnut': 'фундук', 'hazelnuts': 'фундук', 'lasagna pasta': 'листы для лазаньи', 'maple syrup': 'кленовый сироп', 'mayonnaise': 'майонез', 'milk': 'молоко', 'mushrooms': 'грибы', 'nuts (mixed)': 'орехи', 'nuts': 'орехи', 'onion': 'лук', 'pineapple': 'ананас', 'pistachio paste': 'фисташковая паста', 'raisins': 'изюм', 'raspberry': 'малина', 'rice': 'рис', 'seasoning': 'приправа', 'semolina': 'манная крупа', 'sugar': 'сахар', 'tomato paste': 'томатная паста', 'tomatoes': 'помидоры', 'vanilla': 'ваниль', 'vanilla sugar': 'ванильный сахар', 'vegetable oil': 'растительное масло', 'walnuts': 'грецкие орехи', 'white bread': 'белый хлеб', 'white chocolate': 'белый шоколад', 'zucchini': 'кабачок', 'salt': 'соль', 'water': 'вода', 'black pepper': 'чёрный перец', 'olive oil': 'оливковое масло', 'honey': 'мёд', 'lemon': 'лимон', 'potatoes': 'картофель', 'cabbage': 'капуста', 'beetroot': 'свёкла', 'dill': 'укроп', 'parsley': 'петрушка', 'sour cream': 'сметана', 'pork': 'свинина', 'beef': 'говядина', 'apples': 'яблоки', 'oats': 'овсяные хлопья', 'strawberry': 'клубника', 'blueberry': 'черника', 'condensed milk': 'сгущённое молоко', 'gelatin': 'желатин', 'yeast': 'дрожжи', 'buckwheat': 'гречка', 'pasta': 'макароны', 'peas': 'горошек', 'corn': 'кукуруза', 'cream cheese': 'сливочный сыр' };
 const RU_RE = /[Ѐ-ӿ]/;
@@ -1392,9 +1456,22 @@ VIEWS.order = {
           '<details style="margin-top:8px"><summary class="small">Cost, ingredients and packaging</summary>' + det + '<button type="button" class="btn sm" data-ol="nutri" style="margin-top:10px">Ingredients &amp; nutrition</button></details></div>'; }).join('') + '</div>';
     };
     const hero = T => '<small>Total for ' + numOut(T.items) + ' item' + (T.items === 1 ? '' : 's') + (T.discount ? ', after ' + numOut(T.discountPct) + ' % discount' : '') + '</small><div class="big">' + rub(T.total, 0) + '</div>' + (T.discount ? '<small>before discount ' + rub(T.subtotal, 0) + ' · discount −' + rub(T.discount) + '</small><br>' : '') + '<small>cost ' + rub(T.cost) + ' · gross profit ' + rub(T.profit) + ' · margin ' + pct(T.margin, 0) + '</small>';
+    const discCard = () => { const L = discounts().filter(d => d.on), now = L.filter(d => d.kind !== 'customer' && discActiveOn(d, o.date)), cust = L.filter(d => d.kind === 'customer');
+      const sel = o.discountId || (num(o.discountPct) ? 'custom' : 'none');
+      const blk = (id, title, sub) => '<button type="button" class="rblock" role="radio" data-disc="' + esc(id) + '" aria-checked="' + (sel === id) + '"><b>' + esc(title) + '</b><span>' + sub + '</span></button>';
+      return '<div class="card" style="margin-bottom:14px"><h2>Discount</h2><p class="small muted" style="margin-top:0">Optional. It is shown on the receipt. ' + (now.length ? 'A holiday discount is on today.' : 'No holiday discount today.') + ' <a href="#discounts">Manage discounts</a></p>' +
+        '<div class="rblocks" role="radiogroup" aria-label="Discount">' + blk('none', 'No discount', 'full price') + now.map(d => blk(d.id, d.name, numOut(num(d.pct)) + ' % · today')).join('') + cust.map(d => blk(d.id, d.name, numOut(num(d.pct)) + ' %')).join('') + blk('custom', 'Other', 'type a %') + '</div>' +
+        (sel === 'custom' ? '<label class="f" style="margin-top:14px"><span>Discount on the whole order, %</span><input id="oDisc" inputmode="decimal" placeholder="0" value="' + esc(num(o.discountPct) ? numOut(num(o.discountPct)) : '') + '"></label>' : '') + '</div>'; };
+    const profitCard = T => { const mk = T.cost > 0 ? T.profit / T.cost : null, full = T.subtotal - T.cost;
+      const r = (l, v, b) => '<div class="it"><span>' + (b ? '<b>' + l + '</b>' : l) + '</span><span class="q"></span><span class="c">' + (b ? '<b>' + v + '</b>' : v) + '</span></div>';
+      return '<h2>Your profit on this order</h2><p class="small muted" style="margin-top:0">Only you see this. It is never on the receipt.</p><div class="ilist">' +
+        r('Customer pays', rub(T.total, 0), true) + (T.discount ? r('Discount given', '−' + rub(T.discount)) : '') + r('Your cost', rub(T.cost)) +
+        r('Gross profit', rub(T.profit), true) + r('Gross margin', pct(T.margin, 1), true) + r('Markup', pct(mk, 1), true) + '</div><p class="small muted" style="margin-bottom:0">Your cost covers ingredients and packaging. Markup is the profit as a share of your cost (' + rub(T.profit) + ' on top of ' + rub(T.cost) + ').</p>' +
+        (T.discount ? '<p class="small muted" style="margin-bottom:0">Without the discount: gross profit ' + rub(full) + ', margin ' + pct(T.subtotal ? full / T.subtotal : null, 1) + ', markup ' + pct(T.cost ? full / T.cost : null, 1) + '.</p>' : '') +
+        (T.profit < 0 ? msgs(['This order loses money after the discount.'], 'warn') : ''); };
     const totals = () => { const T = orderTotals(o);
       $('#oTot').innerHTML = o.lines.length ? '<div class="price-hero" id="oHero" style="margin-bottom:14px">' + hero(T) + '</div>' +
-        '<div class="card" style="margin-bottom:14px"><label class="f"><span>Discount on the whole order, %</span><input id="oDisc" inputmode="decimal" placeholder="0" value="' + esc(num(o.discountPct) ? numOut(num(o.discountPct)) : '') + '"></label><p class="small muted" style="margin:8px 0 0">Shown on the receipt. The sales log records the price after the discount.</p></div>' +
+        discCard() + '<div class="card" id="oProfit" style="margin-bottom:14px">' + profitCard(T) + '</div>' +
         (T.ok ? '' : msgs(['Some lines have no price: enter a price or complete the recipe costs.'], 'warn')) +
         '<div class="card"><label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="oIng"' + (o.showIngredients ? ' checked' : '') + ' style="width:22px;min-height:22px"> Show ingredients on the receipt</label>' +
         '<label class="row" style="flex-wrap:nowrap;margin-top:10px"><input type="checkbox" id="oNut"' + (o.showNutrition ? ' checked' : '') + ' style="width:22px;min-height:22px"> Show nutritional value on the receipt</label>' +
@@ -1404,7 +1481,7 @@ VIEWS.order = {
       $('#oPast').innerHTML = P.length ? '<div class="ilist">' + P.map(x => '<a class="it" href="#receipt-' + esc(x.id) + '" style="text-decoration:none;color:inherit"><span><b>' + esc(x.no) + '</b> · ' + fdate(x.date) + (x.customer ? ' · ' + esc(x.customer) : '') + '</span><span class="q">' + x.lines.reduce((s, l) => s + (num(l.qty) || 0), 0) + ' items</span><span class="c">' + rub(x.total, 0) + ' ›</span></a>').join('') + '</div>' : '<p class="small muted" style="margin:0">Receipts you create appear here.</p>'; };
     const all = () => { saveDraft(); list(); lines(); totals(); };
     $('#oCust').oninput = e => { o.customer = e.target.value; saveDraft(); };
-    $('#oDate').onchange = e => { o.date = e.target.value || today(); saveDraft(); };
+    $('#oDate').onchange = e => { o.date = e.target.value || today(); saveDraft(); totals(); };
     $('#oQ').oninput = e => { OQ.q = e.target.value; list(); };
     $('#oCats').onclick = e => { const b = e.target.closest('[data-pill]'); if (!b) return; OQ.cat = b.dataset.pill; $('#oCats').innerHTML = catPills(OQ.cat, false); list(); };
     $('#oList').onclick = e => { const b = e.target.closest('[data-add]'); if (!b) return; const r = S.rec[b.dataset.add]; const w = defaultWeight(r);
@@ -1413,7 +1490,7 @@ VIEWS.order = {
       all(); toast(r.name + ' added'); };
     const main = $('#main');
     main.oninput = e => { const t = e.target, box = t.closest('[data-line]');
-      if (t.id === 'oDisc') { const v = num(t.value); o.discountPct = isNum(v) ? Math.min(100, Math.max(0, v)) : 0; saveDraft(); const h = $('#oHero'); if (h) h.innerHTML = hero(orderTotals(o)); return; } if (!box || !t.dataset.of) return; const l = o.lines[+box.dataset.line];
+      if (t.id === 'oDisc') { const v = num(t.value); o.discountId = 'custom'; o.discountName = ''; o.discountNameRu = ''; o.discountPct = isNum(v) ? Math.min(100, Math.max(0, v)) : 0; saveDraft(); const T = orderTotals(o), h = $('#oHero'), pc = $('#oProfit'); if (h) h.innerHTML = hero(T); if (pc) pc.innerHTML = profitCard(T); return; } if (!box || !t.dataset.of) return; const l = o.lines[+box.dataset.line];
       if (t.dataset.of === 'unitPrice') { l.unitPrice = num(t.value); l.priceEdited = true; } else l[t.dataset.of] = num(t.value);
       const f = lineFigures(l); $('[data-lt]', box).textContent = isNum(f.total) ? rub(f.total) : '—';
       if (t.dataset.of === 'weightG' && !l.priceEdited) { const pi = $('[data-of=unitPrice]', box); if (pi) pi.value = numOut(isNum(f.unit) ? Math.round(f.unit * 100) / 100 : null); }
@@ -1421,7 +1498,10 @@ VIEWS.order = {
     main.onchange = e => { const t = e.target;
       if (t.id === 'oIng') { o.showIngredients = t.checked; return saveDraft(); } if (t.id === 'oNut') { o.showNutrition = t.checked; return saveDraft(); } 
       if (t.dataset.of) { saveDraft(); lines(); list(); totals(); } };
-    main.onclick = e => { const b = e.target.closest('[data-ol]'); if (!b) return; e.preventDefault(); const a = b.dataset.ol, box = b.closest('[data-line]'), l = box ? o.lines[+box.dataset.line] : null;
+    main.onclick = e => { const dz = e.target.closest('[data-disc]'); if (dz) { const id = dz.dataset.disc, d = discounts().find(x => x.id === id);
+        const wasCustom = o.discountId === 'custom'; o.discountId = id; o.discountPct = d ? num(d.pct) : id === 'none' ? 0 : (wasCustom ? num(o.discountPct) || 0 : 0); o.discountName = d ? d.name : ''; o.discountNameRu = d ? (d.nameRu || '') : '';
+        saveDraft(); totals(); const i = $('#oDisc'); if (i) i.focus(); return; }
+      const b = e.target.closest('[data-ol]'); if (!b) return; e.preventDefault(); const a = b.dataset.ol, box = b.closest('[data-line]'), l = box ? o.lines[+box.dataset.line] : null;
       if (a === 'plus') l.qty = (num(l.qty) || 0) + 1;
       if (a === 'minus') l.qty = Math.max(1, (num(l.qty) || 1) - 1);
       if (a === 'del') o.lines.splice(+box.dataset.line, 1);
@@ -1456,11 +1536,11 @@ async function finishOrder() {
   const no = 'LADNO-' + String(S.settings.nextReceipt || 1).padStart(4, '0');
   const rec = { id: o.id, no, date: o.date || today(), customer: (o.customer || '').trim(), showIngredients: !!o.showIngredients, showNutrition: !!o.showNutrition, created: new Date().toISOString(), deleted: false,
     lines: o.lines.map((l, k) => { const f = T.F[k]; return { recipeId: l.recipeId, name: f.r.name, nameRu: ruRec(f.r), qty: num(l.qty), weightG: num(l.weightG), unitPrice: f.unit, total: f.total, cost: f.cost, ingredients: labelIngredients(f.r), nutrition: (() => { const n = recNutrition(f.r); return n.ok ? n.per100 : null; })() }; }),
-    subtotal: T.subtotal, discountPct: T.discountPct, discount: T.discount, total: T.total, cost: T.cost, phone: S.settings.businessPhone || PHONE_DEFAULT };
+    subtotal: T.subtotal, discountPct: T.discountPct, discount: T.discount, discountName: T.discount ? (o.discountName || '') : '', discountNameRu: T.discount ? (o.discountNameRu || '') : '', total: T.total, cost: T.cost, phone: S.settings.businessPhone || PHONE_DEFAULT };
   await put('orders', rec);
   const keep = 1 - T.discountPct / 100;
   for (const [k, l] of o.lines.entries()) { const f = T.F[k], c = f.q.c;
-    await put('sales', { id: uid('s'), date: rec.date, recipeId: l.recipeId, productName: f.r.name, weightG: num(l.weightG) * num(l.qty), items: num(l.qty), costPerGram: c.costPerGram, packagingCost: (c.packagingPerItem || 0) * num(l.qty), price: Math.round(f.total * keep * 100) / 100, note: 'Order ' + no + (T.discount ? ', ' + numOut(T.discountPct) + ' % discount' : '') + (rec.customer ? ', ' + rec.customer : ''), orderId: rec.id, deleted: false, created: rec.created }); }
+    await put('sales', { id: uid('s'), date: rec.date, recipeId: l.recipeId, productName: f.r.name, weightG: num(l.weightG) * num(l.qty), items: num(l.qty), costPerGram: c.costPerGram, packagingCost: (c.packagingPerItem || 0) * num(l.qty), price: Math.round(f.total * keep * 100) / 100, note: 'Order ' + no + (T.discount ? ', ' + numOut(T.discountPct) + ' % discount' + (o.discountName ? ' (' + o.discountName + ')' : '') : '') + (rec.customer ? ', ' + rec.customer : ''), orderId: rec.id, deleted: false, created: rec.created }); }
   await putSettings({ nextReceipt: (S.settings.nextReceipt || 1) + 1 });
   ORD = newOrder(); saveDraft(); location.hash = '#receipt-' + rec.id;
 }
@@ -1516,7 +1596,7 @@ async function drawReceipt(o) {
   // Discount
   if (num(o.discount) > 0) {
     y += 40; line(P, W - P, C.stone); y += 52; text('Сумма', P, 27, { color: C.soft }); text(rubRu(o.subtotal), W - P, 27, { align: 'right', color: C.ink });
-    y += 46; text('Скидка ' + nRu(num(o.discountPct), num(o.discountPct) % 1 ? 1 : 0) + ' %', P, 27, { color: C.terra, w: 600 }); text('−' + rubRu(o.discount), W - P, 27, { align: 'right', color: C.terra, w: 600 });
+    y += 46; text('Скидка' + (o.discountNameRu ? ' «' + o.discountNameRu + '»' : '') + ' ' + nRu(num(o.discountPct), num(o.discountPct) % 1 ? 1 : 0) + ' %', P, 27, { color: C.terra, w: 600 }); text('−' + rubRu(o.discount), W - P, 27, { align: 'right', color: C.terra, w: 600 });
     y -= 20;
   }
   // Total
