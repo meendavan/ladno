@@ -375,6 +375,54 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
       out.uses.push(u); out.extraPerBatch += u.extra; out.savingPerBatch += u.saving; });
     return out;
   }
+  /* ---------- nutrition ----------
+   * Typical values per 100 g (energy kcal, protein g, fat g, carbohydrate g), as eaten raw/as bought.
+   * Source: USDA FoodData Central (SR Legacy); Russian standard tables for tvorog, kefir and mayonnaise.
+   * Seasoning blends, bones and decorations are rough averages. All results are estimates. */
+  var NUTRI_REF = [
+    ['mushroom', 22, 3.1, 0.3, 3.3], ['chicken breast', 120, 22.5, 2.6, 0], ['garlic', 149, 6.4, 0.5, 33.1], ['fermented milk|kefir', 53, 2.9, 2.5, 4.0],
+    ['milk', 61, 3.2, 3.3, 4.8], ['butter', 717, 0.9, 81.1, 0.1], ['onion', 40, 1.1, 0.1, 9.3], ['oil', 884, 0, 100, 0],
+    ['seasoning|spice mix', 250, 10, 5, 45, 'rough'], ['cottage cheese|tvorog', 121, 17.2, 5, 1.8], ['egg', 143, 12.6, 9.5, 0.7],
+    ['vanilla sugar', 395, 0, 0, 99], ['vanilla', 288, 0.1, 0.1, 12.7], ['maple syrup', 260, 0, 0.1, 67], ['date syrup', 280, 1.5, 0.1, 70], ['sugar', 387, 0, 0, 100],
+    ['semolina', 360, 12.7, 1.1, 72.8], ['almond flour', 571, 21.4, 50, 21.4], ['flour', 364, 10.3, 1.0, 76.3], ['chicken bone', 100, 10, 6, 0, 'rough'],
+    ['cauliflower', 25, 1.9, 0.3, 5.0], ['broccoli', 34, 2.8, 0.4, 6.6], ['cream', 205, 2.5, 20, 3.4], ['chicken thigh', 121, 19.7, 4.1, 0],
+    ['rice', 365, 7.1, 0.7, 80], ['tomato paste', 82, 4.3, 0.5, 18.9], ['tomato', 18, 0.9, 0.2, 3.9], ['bell pepper|pepper', 26, 1.0, 0.3, 6.0],
+    ['carrot', 41, 0.9, 0.2, 9.6], ['zucchini|courgette', 17, 1.2, 0.3, 3.1], ['white bread|bread', 266, 7.6, 3.3, 49.4], ['pineapple', 50, 0.5, 0.1, 13.1],
+    ['cheese', 356, 25, 27.4, 2.2], ['mayonnaise', 624, 2.8, 67, 3.7], ['banana', 89, 1.1, 0.3, 22.8], ['walnut', 654, 15.2, 65.2, 13.7],
+    ['hazelnut', 628, 15, 60.8, 16.7], ['baking powder', 53, 0, 0, 27.7], ['cinnamon', 247, 4, 1.2, 80.6], ['raisin', 299, 3.1, 0.5, 79.2],
+    ['cocoa', 228, 19.6, 13.7, 57.9], ['white chocolate', 539, 5.9, 32.1, 59.2], ['dark chocolate', 598, 7.8, 42.6, 45.9], ['chocolate chip', 480, 5.8, 30, 63],
+    ['chocolate bar', 546, 4.9, 31, 61], ['chocolate decoration|sprinkle', 470, 4, 20, 70, 'rough'], ['chocolate', 535, 7.7, 29.7, 59.4],
+    ['chicken liver|liver', 119, 16.9, 4.8, 0.7], ['ground beef|minced beef|beef', 254, 17.2, 20, 0], ['lasagna|pasta', 371, 13, 1.5, 75],
+    ['raspberr', 52, 1.2, 0.7, 11.9], ['pistachio', 562, 20.2, 45.3, 27.2], ['chickpea', 164, 8.9, 2.6, 27.4], ['date', 277, 1.8, 0.2, 75],
+    ['nut', 607, 20, 54, 21]
+  ];
+  function nutritionFor(name) {
+    var n = String(name || '').toLowerCase();
+    for (var i = 0; i < NUTRI_REF.length; i++) { var keys = NUTRI_REF[i][0].split('|');
+      for (var k = 0; k < keys.length; k++) if (n.indexOf(keys[k]) >= 0) { var r = NUTRI_REF[i]; return { kcal: r[1], protein: r[2], fat: r[3], carbs: r[4], source: r[5] === 'rough' ? 'rough estimate' : 'reference' }; } }
+    return null;
+  }
+  function itemNutrition(ing) { var n = ing && ing.nutrition; if (n && isNum(num(n.kcal))) return n; return ing && ing.kind !== 'packaging' ? nutritionFor(ing.name) : null; }
+  // Nutrition per 100 g of the finished product, from ingredient weights; sub-recipes count per gram of their finished weight.
+  function recipeNutrition(recipe, ctx, _stack) {
+    var ings = ctx.ingredients || {}, recs = ctx.recipes || {}, stack = (_stack || []).concat([recipe.id]);
+    var tot = { kcal: 0, protein: 0, fat: 0, carbs: 0 }, covered = 0, all = 0, missing = [], parts = [];
+    (recipe.lines || []).forEach(function (l) {
+      var grams = null, n = null, name;
+      if (l.kind === 'recipe') { var sub = recs[l.refId]; name = sub ? sub.name : '(deleted recipe)'; var u = UNITS[l.unit];
+        if (sub && u && u.dim === 'mass' && stack.indexOf(sub.id) < 0) { grams = num(l.qty) * u.f; var sn = recipeNutrition(sub, ctx, stack); if (sn.ok) n = sn.per100; } }
+      else { var ing = ings[l.refId]; name = ing ? ing.name : '(deleted ingredient)'; if (ing) { grams = toGrams(num(l.qty), l.unit, ing); n = itemNutrition(ing); } }
+      if (!isNum(grams) || grams <= 0) { if (num(l.qty)) missing.push(name + ' (weight unknown)'); return; }
+      all += grams;
+      if (!n) { missing.push(name); return; }
+      covered += grams; parts.push({ name: name, grams: grams, kcal: grams * n.kcal / 100, source: n.source || 'entered' });
+      ['kcal', 'protein', 'fat', 'carbs'].forEach(function (k) { tot[k] += grams * (num(n[k]) || 0) / 100; });
+    });
+    var fin = num(recipe.finishedWeight);
+    if (!(fin > 0) || !all) return { ok: false, missing: missing, parts: parts, coverage: all ? covered / all : 0 };
+    var per100 = {}; ['kcal', 'protein', 'fat', 'carbs'].forEach(function (k) { per100[k] = tot[k] / fin * 100; });
+    return { ok: true, per100: per100, batch: tot, coverage: covered / all, missing: missing, parts: parts, finishedWeightG: fin };
+  }
   var NAME_WITH_PRICE = /^(.*\S)\s*\((?:[^()]*·[^()]*|[^()]*₽[^()]*)\)\s*$/;
   function nameHasPrice(name) { return NAME_WITH_PRICE.test(name || ''); }
   function consolidateIngredients(data, now) {
@@ -708,7 +756,7 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
 
   return {
     UNITS: UNITS, COST_CATS: COST_CATS, num: num, isNum: isNum, baseUnitOf: baseUnitOf, toGrams: toGrams, convertToBase: convertToBase,
-    ingredientCost: ingredientCost, priceChange: priceChange, purchases: purchases, purchaseOf: purchaseOf, syncCurrent: syncCurrent, priceSeries: priceSeries, priceTrend: priceTrend, consolidateIngredients: consolidateIngredients, nameHasPrice: nameHasPrice, priceImpact: priceImpact, addDays: addDays, costCatLabel: costCatLabel, calcRecipe: calcRecipe,
+    ingredientCost: ingredientCost, priceChange: priceChange, purchases: purchases, purchaseOf: purchaseOf, syncCurrent: syncCurrent, priceSeries: priceSeries, priceTrend: priceTrend, consolidateIngredients: consolidateIngredients, nameHasPrice: nameHasPrice, priceImpact: priceImpact, nutritionFor: nutritionFor, itemNutrition: itemNutrition, recipeNutrition: recipeNutrition, addDays: addDays, costCatLabel: costCatLabel, calcRecipe: calcRecipe,
     marginToMarkup: marginToMarkup, markupToMargin: markupToMargin, validatePct: validatePct, priceFromCost: priceFromCost,
     analyzePrice: analyzePrice, roundPrice: roundPrice, priceRecipe: priceRecipe, scenarioTable: scenarioTable,
     sensitivity: sensitivity, costDrivers: costDrivers, assess: assess, saleFigures: saleFigures, aggregateSales: aggregateSales
@@ -957,6 +1005,16 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
     t('… cheapest so far was the Market', pi.lowestSupplier, 'Market');
     t('… buying there again would save ₽20 per batch', pi.savingPerBatch, 20);
     t('No price change between undated purchases (order unknown)', E.priceChange({ history: [{ purchaseQty: 1, purchaseUnit: 'g', purchasePrice: 1 }, { purchaseQty: 1, purchaseUnit: 'g', purchasePrice: 2 }] }), null);
+    // 21. Nutrition from ingredients
+    t('Reference: butter 717 kcal per 100 g', E.nutritionFor('Butter').kcal, 717);
+    t('Reference: "Chicken liver" is liver, not chicken breast', E.nutritionFor('Chicken liver').kcal, 119);
+    var nI = { b: { id: 'b', name: 'Butter', purchaseUnit: 'g' }, f: { id: 'f', name: 'Flour', purchaseUnit: 'g' }, e: { id: 'e', name: 'Eggs', purchaseUnit: 'pcs', gramsPerUnit: 50 } };
+    var nr = E.recipeNutrition({ id: 'n', lines: [L('b', 100), L('f', 100), L('e', 2, 'pcs')], finishedWeight: 250 }, { ingredients: nI });
+    t('Recipe kcal per 100 g = (717 + 364 + 143) ÷ 250 g × 100', nr.per100.kcal, (717 + 364 + 143) / 250 * 100);
+    t('All ingredients covered', nr.coverage, 1);
+    var nr2 = E.recipeNutrition({ id: 'n', lines: [L('b', 100), L('x', 50)], finishedWeight: 150 }, { ingredients: { b: nI.b, x: { id: 'x', name: 'Mystery powder', purchaseUnit: 'g' } } });
+    t('Unknown ingredient is flagged', nr2.missing[0], 'Mystery powder');
+    t('An entered value wins over the reference', E.itemNutrition({ name: 'Butter', nutrition: { kcal: 700 } }).kcal, 700);
     return out;
   };
 });
@@ -1286,8 +1344,10 @@ function labelIngredients(r) {
   const L = c.lines.filter(l => l.weightG || l.qty).slice().sort((a, b) => (b.weightG || 0) - (a.weightG || 0)).map(l => (l.kind === 'recipe' ? (S.rec[l.refId] || {}).name : (S.ing[l.refId] || {}).name) || l.name).filter(Boolean);
   return [...new Set(L.map(n => n.replace(/\s*\(.*\)$/, '').toLowerCase()))].join(', ').replace(/^./, x => x.toUpperCase());
 }
-const hasNutrition = r => r.nutrition && ['kcal', 'protein', 'fat', 'carbs'].some(k => isNum(num(r.nutrition[k])));
-const nutritionText = (r, w) => { const n = r.nutrition || {}, f = k => isNum(num(n[k])) ? num(n[k]) : null; const parts = [f('kcal') !== null ? nf(0, 0).format(f('kcal')) + ' kcal' : '', f('protein') !== null ? 'protein ' + nf(1, 0).format(f('protein')) + ' g' : '', f('fat') !== null ? 'fat ' + nf(1, 0).format(f('fat')) + ' g' : '', f('carbs') !== null ? 'carbohydrates ' + nf(1, 0).format(f('carbs')) + ' g' : ''].filter(Boolean); return parts.length ? 'Per 100 g: ' + parts.join(' · ') + (f('kcal') !== null && w > 0 ? ' (' + nf(0, 0).format(f('kcal') * w / 100) + ' kcal in ' + g(w) + ')' : '') : ''; };
+// Nutrition is worked out from the ingredients (standard values per 100 g); nothing has to be typed in.
+const recNutrition = r => E.recipeNutrition(r, ctx());
+const hasNutrition = r => { const n = recNutrition(r); return n.ok && n.coverage > 0; };
+const nutritionText = (per100, w) => { const f = k => isNum(num(per100[k])) ? num(per100[k]) : null; if (f('kcal') === null) return ''; return 'Per 100 g: ' + nf(0, 0).format(f('kcal')) + ' kcal · protein ' + nf(1, 0).format(f('protein')) + ' g · fat ' + nf(1, 0).format(f('fat')) + ' g · carbohydrates ' + nf(1, 0).format(f('carbs')) + ' g' + (w > 0 ? ' (' + nf(0, 0).format(f('kcal') * w / 100) + ' kcal in ' + g(w) + ')' : ''); };
 
 VIEWS.order = {
   render() {
@@ -1308,7 +1368,7 @@ VIEWS.order = {
         const det = f.q && f.q.ok ? (() => { const c = f.q.c, sc = num(l.weightG) / (c.finishedWeightG || 1);
           return '<div class="ilist small">' + c.lines.map(x => '<div class="it"><span>' + esc(x.kind === 'recipe' ? ((S.rec[x.refId] || {}).name || x.name) : ((S.ing[x.refId] || {}).name || x.name)) + '</span><span class="q">' + (x.weightG ? g(x.weightG * sc) : '') + '</span><span class="c">' + (x.ok ? rub(x.cost * sc) : '—') + '</span></div>').join('') +
             c.packLines.map(p => '<div class="it"><span>' + esc(p.name) + '</span><span class="q">' + numOut(p.units) + ' per item</span><span class="c">' + (p.ok ? rub(p.perItem) : '—') + '</span></div>').join('') +
-            '<div class="it tot"><span>Cost of one item</span><span class="q"></span><span class="c">' + rub(f.q.cost) + '</span></div><div class="it"><span>Profit on this line</span><span class="q">' + pct(f.margin, 0) + ' margin</span><span class="c">' + rub(f.profit) + '</span></div></div>'; })() : msgs([f.q ? f.q.msg : f.msg], 'err');
+            (() => { const n = recNutrition(r); return n.ok ? '<div class="it"><span>Nutrition (estimate)</span><span class="q">' + nf(0, 0).format(n.per100.kcal) + ' kcal/100 g</span><span class="c">' + nf(0, 0).format(n.per100.kcal * num(l.weightG) / 100) + ' kcal</span></div>' : ''; })() + '<div class="it tot"><span>Cost of one item</span><span class="q"></span><span class="c">' + rub(f.q.cost) + '</span></div><div class="it"><span>Profit on this line</span><span class="q">' + pct(f.margin, 0) + ' margin</span><span class="c">' + rub(f.profit) + '</span></div></div>'; })() : msgs([f.q ? f.q.msg : f.msg], 'err');
         return '<div class="card" style="padding:16px 18px" data-line="' + k + '"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b style="font-size:18px">' + esc(r ? r.name : 'Deleted recipe') + '</b><button type="button" class="btn sm" data-ol="del" aria-label="Remove">✕</button></div>' +
           '<div class="oline"><label class="f"><span>Quantity</span><div class="step"><button type="button" class="btn sm" data-ol="minus" aria-label="One less">−</button><input data-of="qty" inputmode="numeric" value="' + esc(numOut(num(l.qty))) + '"><button type="button" class="btn sm" data-ol="plus" aria-label="One more">+</button></div></label>' +
           '<label class="f"><span>Weight each, g</span><input data-of="weightG" inputmode="decimal" value="' + esc(numOut(num(l.weightG))) + '"></label>' +
@@ -1356,18 +1416,18 @@ VIEWS.order = {
   }
 };
 function nutritionDialog(recipeId, after) {
-  const r = clone(S.rec[recipeId]); if (!r) return; const n = r.nutrition || {};
-  openDlg('<h2>' + esc(r.name) + '</h2><p class="small muted" style="margin-top:0">Shown on receipts when you tick the options. Leave blank what you do not know.</p><form id="nuF">' +
-    '<label class="f"><span>Ingredients (as the customer reads them)</span><textarea name="labelIngredients" rows="4">' + esc(labelIngredients(r)) + '</textarea><small>Filled in from the recipe; edit freely, e.g. to add allergens.</small></label>' +
-    '<div class="sec" style="margin-top:16px">Nutritional value per 100 g</div><div class="fields">' +
-    fld('Energy, kcal', 'name="kcal" inputmode="decimal" value="' + esc(numOut(num(n.kcal))) + '"') + fld('Protein, g', 'name="protein" inputmode="decimal" value="' + esc(numOut(num(n.protein))) + '"') +
-    fld('Fat, g', 'name="fat" inputmode="decimal" value="' + esc(numOut(num(n.fat))) + '"') + fld('Carbohydrates, g', 'name="carbs" inputmode="decimal" value="' + esc(numOut(num(n.carbs))) + '"') + '</div>' +
-    '<div class="row dlgact" style="margin-top:18px;justify-content:flex-end"><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Save</button></div></form>', () => {
+  const r = clone(S.rec[recipeId]); if (!r) return; const n = recNutrition(r);
+  const row = (l, v) => '<div class="it"><span>' + l + '</span><span class="q"></span><span class="c">' + v + '</span></div>';
+  openDlg('<h2>' + esc(r.name) + '</h2><p class="small muted" style="margin-top:0">Worked out automatically from the ingredients and the finished weight, using standard values (USDA food data). It is an estimate.</p>' +
+    (n.ok ? '<div class="sec">Per 100 g</div><div class="ilist">' + row('Energy', nf(0, 0).format(n.per100.kcal) + ' kcal') + row('Protein', nf(1, 0).format(n.per100.protein) + ' g') + row('Fat', nf(1, 0).format(n.per100.fat) + ' g') + row('Carbohydrates', nf(1, 0).format(n.per100.carbs) + ' g') + '</div>' +
+      (n.missing.length ? msgs(['No nutrition data for: ' + n.missing.join(', ') + '. Open the ingredient to add it.'], 'warn') : '') +
+      '<details style="margin-top:12px"><summary class="small">How it is worked out</summary><div class="ilist small">' + n.parts.map(p => '<div class="it"><span>' + esc(p.name) + (p.source === 'rough estimate' ? ' <span class="muted">(rough)</span>' : '') + '</span><span class="q">' + g(p.grams) + '</span><span class="c">' + nf(0, 0).format(p.kcal) + ' kcal</span></div>').join('') + row('<b>Whole batch, ' + g(n.finishedWeightG) + ' cooked</b>', '<b>' + nf(0, 0).format(n.batch.kcal) + ' kcal</b>') + '</div></details>'
+      : msgs(['Nutrition cannot be worked out yet: enter the finished weight of the batch on the recipe.'], 'warn')) +
+    '<form id="nuF" style="margin-top:16px"><label class="f"><span>Ingredients (as the customer reads them)</span><textarea name="labelIngredients" rows="4">' + esc(labelIngredients(r)) + '</textarea><small>Filled in from the recipe; edit freely, e.g. to add allergens.</small></label>' +
+    '<div class="row dlgact" style="margin-top:18px;justify-content:flex-end"><button type="button" class="btn" data-act="dlg-close">Close</button><button class="btn pri">Save</button></div></form>', () => {
       $('#nuF').onsubmit = e => { e.preventDefault(); const o = Object.fromEntries(new FormData(e.target));
-        const nu = {}; ['kcal', 'protein', 'fat', 'carbs'].forEach(k => nu[k] = num(o[k]));
-        if (Object.values(nu).some(v => v !== null && !(v >= 0))) return toast('Nutrition values must be numbers, zero or more', 1);
         const cur = S.rec[recipeId]; const auto = (() => { const t = cur.labelIngredients; cur.labelIngredients = ''; const a = labelIngredients(cur); cur.labelIngredients = t; return a; })();
-        put('rec', Object.assign(clone(cur), { nutrition: nu, labelIngredients: o.labelIngredients.trim() === auto ? '' : o.labelIngredients.trim(), modified: new Date().toISOString() })).then(() => { closeDlg(); toast('Saved'); after && after(); }); };
+        put('rec', Object.assign(clone(cur), { labelIngredients: o.labelIngredients.trim() === auto ? '' : o.labelIngredients.trim(), modified: new Date().toISOString() })).then(() => { closeDlg(); toast('Saved'); after && after(); }); };
     });
 }
 async function finishOrder() {
@@ -1377,7 +1437,7 @@ async function finishOrder() {
   if (o.lines.some(l => !(num(l.qty) > 0) || !(num(l.weightG) > 0))) return toast('Quantity and weight must be more than zero', 1);
   const no = 'LADNO-' + String(S.settings.nextReceipt || 1).padStart(4, '0');
   const rec = { id: o.id, no, date: o.date || today(), customer: (o.customer || '').trim(), showIngredients: !!o.showIngredients, showNutrition: !!o.showNutrition, created: new Date().toISOString(), deleted: false,
-    lines: o.lines.map((l, k) => { const f = T.F[k]; return { recipeId: l.recipeId, name: f.r.name, qty: num(l.qty), weightG: num(l.weightG), unitPrice: f.unit, total: f.total, cost: f.cost, ingredients: labelIngredients(f.r), nutrition: hasNutrition(f.r) ? clone(f.r.nutrition) : null }; }),
+    lines: o.lines.map((l, k) => { const f = T.F[k]; return { recipeId: l.recipeId, name: f.r.name, qty: num(l.qty), weightG: num(l.weightG), unitPrice: f.unit, total: f.total, cost: f.cost, ingredients: labelIngredients(f.r), nutrition: (() => { const n = recNutrition(f.r); return n.ok ? n.per100 : null; })() }; }),
     total: T.total, cost: T.cost, phone: S.settings.businessPhone || PHONE_DEFAULT };
   await put('orders', rec);
   if (o.toSales !== false) for (const [k, l] of o.lines.entries()) { const f = T.F[k], c = f.q.c;
@@ -1407,12 +1467,13 @@ async function drawReceipt(o) {
     y += 40; text(l.name, P, 31, { bold: true }); text(rub(l.total), W - P, 31, { align: 'right', bold: true });
     y += 38; text(numOut(l.qty) + ' × ' + g(l.weightG).replace(/&nbsp;/g, ' ') + ' · ' + rub(l.unitPrice) + ' each', P, 25, { color: '#646a5f' });
     if (o.showIngredients && l.ingredients) { y += 6; para('Ingredients: ' + l.ingredients, 22); }
-    const nu = l.nutrition || (S.rec[l.recipeId] && hasNutrition(S.rec[l.recipeId]) ? S.rec[l.recipeId].nutrition : null);
-    if (o.showNutrition && nu) { const t = nutritionText({ nutrition: nu }, l.weightG); if (t) { y += 4; para(t, 22, '#455541'); } }
+    const nu = l.nutrition && isNum(num(l.nutrition.kcal)) && !('source' in l.nutrition) ? l.nutrition : (S.rec[l.recipeId] ? (recNutrition(S.rec[l.recipeId]).per100 || null) : null);
+    if (o.showNutrition && nu) { const t = nutritionText(nu, l.weightG); if (t) { y += 4; para(t, 22, '#455541'); } }
     y += 16;
   });
   rule(); y += 46;
   text('Total', P, 38, { bold: true }); text(rub(o.total), W - P, 40, { align: 'right', bold: true, color: '#455541' });
+  if (o.showNutrition) { y += 30; para('Nutritional values are estimates worked out from the ingredients using standard food data.', 20, '#8a8f85'); }
   y += 70; text('Thank you!', W / 2, 30, { align: 'center', color: '#455541' });
   y += 60;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = Math.ceil(y);
@@ -1452,7 +1513,7 @@ VIEWS.receipt = {
     return '<div class="narrow"><a class="back" href="#order">‹ Order</a><div class="top" style="margin-bottom:14px"><div><h1>' + esc(o.no) + '</h1><p>' + fdate(o.date) + (o.customer ? ' · ' + esc(o.customer) : '') + ' · ' + rub(o.total, 0) + '</p></div></div>' +
       '<div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><button type="button" class="btn pri" id="rcShare" style="flex:1">Send PDF</button><button type="button" class="btn" id="rcSave">Save PDF</button></div>' +
       '<div class="card" style="margin-bottom:12px"><label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="rcIng"' + (o.showIngredients ? ' checked' : '') + ' style="width:22px;min-height:22px"> Show ingredients</label><label class="row" style="flex-wrap:nowrap;margin-top:10px"><input type="checkbox" id="rcNut"' + (o.showNutrition ? ' checked' : '') + ' style="width:22px;min-height:22px"> Show nutritional value</label>' +
-      (o.showNutrition && o.lines.some(l => !l.nutrition && !(S.rec[l.recipeId] && hasNutrition(S.rec[l.recipeId]))) ? '<p class="small muted" style="margin-bottom:0">Some items have no nutritional value yet. Add it on the Order tab under "Ingredients &amp; nutrition"; it applies to future receipts.</p>' : '') + '</div>' +
+      (o.showNutrition && o.lines.some(l => !(S.rec[l.recipeId] && hasNutrition(S.rec[l.recipeId]))) ? '<p class="small muted" style="margin-bottom:0">Some items have no finished weight, so their nutrition cannot be worked out.</p>' : '') + '</div>' +
       '<div class="card" style="padding:10px"><img id="rcImg" alt="Receipt preview" style="width:100%;display:block;border-radius:12px"></div>' +
       '<p class="small muted">Gross profit on this order: ' + rub(o.total - o.cost) + ' (' + pct(o.total ? (o.total - o.cost) / o.total : null, 0) + '). This is not shown on the receipt.</p></div>';
   },
@@ -1514,6 +1575,7 @@ VIEWS.rview = {
       (c.ok ? '' : msgs(c.errors, 'err')) +
       '<div class="sec">Costs</div><div class="tiles">' + tile('Batch cost', rub(c.totalBatchCost)) + tile('Cost per gram', rubg(c.costPerGram)) + tile(r.soldWhole ? 'Cost per item' : 'Cost per pack', rub(c.portionCost)) + tile('Suggested price', pr.ok && isNum(pr.finalPortion) ? rub(pr.finalPortion, 0) : '—', true) + '</div>' +
       '<p class="small muted" style="margin:-4px 0 18px">' + (r.soldWhole ? '<b>Batch cost</b> is what it costs to make the recipe once. It is sold as one whole item, so one item costs the whole batch.' : '<b>Batch cost</b> is what it costs to make the recipe once. <b>Cost per pack</b> is cost per gram × the pack weight (' + (c.portionWeightG ? g(c.portionWeightG) : 'not set') + '), plus its packaging.') + '</p>' +
+      (() => { const n = recNutrition(r); if (!n.ok) return ''; return '<div class="sec">Nutrition per 100 g <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">(estimate)</span></div><div class="tiles">' + tile('Energy', nf(0, 0).format(n.per100.kcal) + ' kcal') + tile('Protein', nf(1, 0).format(n.per100.protein) + ' g') + tile('Fat', nf(1, 0).format(n.per100.fat) + ' g') + tile('Carbs', nf(1, 0).format(n.per100.carbs) + ' g') + '</div>' + (n.missing.length ? '<p class="small muted" style="margin:-6px 0 16px">No data for ' + esc(n.missing.join(', ')) + '.</p>' : ''); })() +
       '<div class="sec">Most recent sale</div>' + (s ? '<div class="tiles">' + tile('Selling weight', g(num(s.weightG))) + tile('Date sold', fdate(s.date)) + tile('Sold for', rub(num(s.price))) + tile('Gross margin', fs && fs.ok ? pct(fs.margin) : '—') + tile('Markup', fs && fs.ok ? pct(fs.markup) : '—') + tile('Gross profit', fs && fs.ok ? rub(fs.grossProfit) : '—') + '</div>' : '<div class="card small muted" style="margin-bottom:16px;padding:16px 18px">No sales recorded yet. Add one on the Sales tab.</div>') +
       '<div class="card" style="padding:16px 20px"><div class="sec">Ingredients</div><div class="ilist">' + (ings || '<div class="it"><span class="muted">No ingredients yet</span></div>') +
         '<div class="it tot"><span>Ingredients total</span><span class="q">' + (c.rawWeightG ? g(c.rawWeightG) : '') + '</span><span class="c">' + rub(c.ingredientCost) + '</span></div></div>' +
@@ -1767,13 +1829,18 @@ function itemDialog(id, afterSave, pack) {
       fld('Weight of 1 piece, g', 'name="gramsPerUnit" inputmode="decimal" value="' + esc(numOut(num(i.gramsPerUnit))) + '"', 'for items bought by the piece: eggs, bananas') +
       fld('Density, g/ml', 'name="densityGPerMl" inputmode="decimal" value="' + esc(numOut(num(i.densityGPerMl))) + '"', 'only to convert ml ↔ g')) +
     '</div>' +
+    (pack ? '' : (() => { const ref = E.nutritionFor(i.name), n = i.nutrition || {}; const ph = k => ref ? ' placeholder="' + ref[k] + '"' : '';
+      return '<details style="margin-top:18px"><summary class="small"><b>Nutrition per 100 g</b> · ' + (n && isNum(num(n.kcal)) ? 'your values' : ref ? 'standard values used (' + ref.kcal + ' kcal)' : '<span style="color:var(--terracotta)">no data, please add</span>') + '</summary><p class="small muted">Filled in automatically from standard food data. Only type here to use different values.</p><div class="fields">' +
+        fld('Energy, kcal', 'name="nu_kcal" inputmode="decimal" value="' + esc(numOut(num(n.kcal))) + '"' + ph('kcal')) + fld('Protein, g', 'name="nu_protein" inputmode="decimal" value="' + esc(numOut(num(n.protein))) + '"' + ph('protein')) +
+        fld('Fat, g', 'name="nu_fat" inputmode="decimal" value="' + esc(numOut(num(n.fat))) + '"' + ph('fat')) + fld('Carbohydrates, g', 'name="nu_carbs" inputmode="decimal" value="' + esc(numOut(num(n.carbs))) + '"' + ph('carbs')) + '</div></details>'; })()) +
     '<div class="sec" style="margin-top:22px">Purchases</div><p class="small muted" style="margin-top:0">Bought it again? Tap <b>+ New purchase</b> at the top. Old prices stay in this list; the newest one is used for recipe costs.</p><div id="puList"></div>' +
     '<label class="f" style="margin-top:16px"><span>Notes</span><textarea name="notes">' + esc(i.notes || '') + '</textarea></label>' +
     (used.length ? '<p class="small muted">Used in: ' + used.map(r => esc(r.name)).join(', ') + '. A new purchase changes their cost straight away.</p>' : '') +
     '<div class="sec" style="margin-top:22px">Price over time</div><div id="itChart"></div>' +
     '<div class="row dlgact" style="margin-top:18px">' + (!isNew ? '<button type="button" class="btn warn" id="itDel">Delete</button>' : '') + '<span class="spacer"></span><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Save</button></div></form>', () => {
       const f = $('#itF');
-      const read = () => { const o = Object.fromEntries(new FormData(f)); ['wastagePct', 'gramsPerUnit', 'densityGPerMl'].forEach(k => o[k] = k in o ? num(o[k]) : i[k]); if (pack) { o.category = 'Packaging'; o.kind = 'packaging'; } return o; };
+      const read = () => { const o = Object.fromEntries(new FormData(f)); ['wastagePct', 'gramsPerUnit', 'densityGPerMl'].forEach(k => o[k] = k in o ? num(o[k]) : i[k]);
+        if ('nu_kcal' in o) { const nu = {}; let any = false; ['kcal', 'protein', 'fat', 'carbs'].forEach(k => { nu[k] = num(o['nu_' + k]); if (nu[k] !== null) any = true; delete o['nu_' + k]; }); o.nutrition = any ? nu : null; } if (pack) { o.category = 'Packaging'; o.kind = 'packaging'; } return o; };
       const work = () => { const w = Object.assign({}, i, read()); w.history = i.history; return E.syncCurrent(w); };
       const draw = (onlyTop) => {
         const w = work(), c = E.ingredientCost(w), bu = per(E.baseUnitOf(w.purchaseUnit));
