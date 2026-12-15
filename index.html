@@ -1352,34 +1352,49 @@ function orderTotals(o) {
 // ---------- Discounts (holidays, memorable dates, valued customers) ----------
 // A discount: { id, name, nameRu, pct, kind: 'holiday'|'customer', rule: {t:'fixed', from:'MM-DD', to:'MM-DD'} | {t:'easter', from:-55, to:-49} | {t:'lastSun', m:11, before:3}, on }
 function orthodoxEaster(y) { const a = y % 4, b = y % 7, c = y % 19, d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7, m = Math.floor((d + e + 114) / 31), day = ((d + e + 114) % 31) + 1; const jul = new Date(y, m - 1, day); jul.setDate(jul.getDate() + 13); return jul; }
+// Each holiday has its actual date; its discount is available from 7 days before, up to and including that date
+// (for Maslenitsa, up to the end of Maslenitsa week). Customer discounts have no dates.
+const DISC_LEAD = 7;
 const DISC_DEFAULTS = [
-  ['New Year', 'Новый год', '12-25', '01-08'], ['Old New Year', 'Старый Новый год', '01-13', '01-14'], ['Orthodox Christmas', 'Рождество', '01-06', '01-08'], ["Tatiana's Day", 'Татьянин день', '01-25', '01-25'],
-  ["Valentine's Day", 'День святого Валентина', '02-12', '02-14'], ['Defender of the Fatherland Day', 'День защитника Отечества', '02-20', '02-23'], ['Maslenitsa', 'Масленица', -55, -49], ["International Women's Day", '8 Марта', '03-05', '03-08'],
-  ['Easter', 'Пасха', -2, 1], ['Spring and Labour Day', 'Праздник Весны и Труда', '04-29', '05-01'], ['Victory Day', 'День Победы', '05-07', '05-09'], ['Russia Day', 'День России', '06-10', '06-12'],
-  ['Day of Family, Love and Fidelity', 'День семьи, любви и верности', '07-06', '07-08'], ['Knowledge Day', 'День знаний', '09-01', '09-01'], ["Teachers' Day", 'День учителя', '10-03', '10-05'], ['National Unity Day', 'День народного единства', '11-02', '11-04'],
+  ['New Year', 'Новый год', '01-01'], ['Orthodox Christmas', 'Рождество', '01-07'], ['Old New Year', 'Старый Новый год', '01-14'], ["Tatiana's Day", 'Татьянин день', '01-25'],
+  ["Valentine's Day", 'День святого Валентина', '02-14'], ['Defender of the Fatherland Day', 'День защитника Отечества', '02-23'], ['Maslenitsa', 'Масленица', -55, -49], ["International Women's Day", '8 Марта', '03-08'],
+  ['Easter', 'Пасха', 0], ['Spring and Labour Day', 'Праздник Весны и Труда', '05-01'], ['Victory Day', 'День Победы', '05-09'], ['Russia Day', 'День России', '06-12'],
+  ['Day of Family, Love and Fidelity', 'День семьи, любви и верности', '07-08'], ['Knowledge Day', 'День знаний', '09-01'], ["Teachers' Day", 'День учителя', '10-05'], ['National Unity Day', 'День народного единства', '11-04'],
   ["Mother's Day", 'День матери', 'lastSun', 11]];
+const defRule = ([, , a, b]) => a === 'lastSun' ? { t: 'lastSun', m: b } : typeof a === 'number' ? { t: 'easter', off: a, end: b == null ? a : b } : { t: 'fixed', date: a };
 function discDefaults() {
-  const L = DISC_DEFAULTS.map(([name, nameRu, a, b], k) => ({ id: 'd-' + k, name, nameRu, pct: 10, kind: 'holiday', on: true,
-    rule: a === 'lastSun' ? { t: 'lastSun', m: b, before: 3 } : typeof a === 'number' ? { t: 'easter', from: a, to: b } : { t: 'fixed', from: a, to: b } }));
+  const L = DISC_DEFAULTS.map((x, k) => ({ id: 'd-' + k, name: x[0], nameRu: x[1], pct: 10, kind: 'holiday', on: true, rule: defRule(x) }));
   L.push({ id: 'd-valued', name: 'Valued customer', nameRu: 'Постоянному клиенту', pct: 5, kind: 'customer', on: true, rule: null });
   L.push({ id: 'd-birthday', name: "Customer's birthday", nameRu: 'В день рождения', pct: 15, kind: 'customer', on: true, rule: null });
   return L;
 }
-const discounts = () => { if (!Array.isArray(S.settings.discounts)) S.settings.discounts = discDefaults(); return S.settings.discounts; };
+// One-time update of discounts saved with the first version (date ranges) to the "7 days before" rule; percentages are kept.
+function discMigrate(L) {
+  let ch = false;
+  L.forEach(d => { if (d.kind === 'customer') { if (d.rule) { d.rule = null; ch = true; } return; }
+    const R = d.rule; if (!R || R.date || R.t === 'lastSun' || 'off' in R) return; ch = true;
+    const k = /^d-(\d+)$/.test(d.id) ? +d.id.slice(2) : -1, def = DISC_DEFAULTS.find(x => x[0] === d.name) || (k >= 0 ? DISC_DEFAULTS[k] : null);
+    d.rule = def ? defRule(def) : R.t === 'easter' ? { t: 'easter', off: R.from, end: R.to } : { t: 'fixed', date: R.to || R.from }; });
+  return ch;
+}
+const discounts = () => { if (!Array.isArray(S.settings.discounts)) S.settings.discounts = discDefaults(); else if (discMigrate(S.settings.discounts)) schedule(); return S.settings.discounts; };
 const saveDiscounts = L => putSettings({ discounts: L });
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-// The date window of a discount around a given day (this year's or the one crossing New Year).
+function holidayDates(R, yr) { // [actual date, last day]
+  if (R.t === 'easter') { const e = orthodoxEaster(yr); return [addDays(e, R.off), addDays(e, R.end == null ? R.off : R.end)]; }
+  if (R.t === 'lastSun') { const last = new Date(yr, R.m, 0); const sun = addDays(last, -last.getDay()); return [sun, sun]; }
+  const [m, dd] = R.date.split('-').map(Number), x = new Date(yr, m - 1, dd); return [x, x];
+}
+// The window in which a holiday discount is available around a given day: 7 days before the date up to the date.
 function discWindow(d, dateStr) {
-  if (!d.rule) return null; const t = new Date(String(dateStr || today()).slice(0, 10) + 'T12:00:00'), y = t.getFullYear(), R = d.rule;
-  const win = yr => { if (R.t === 'easter') { const e = orthodoxEaster(yr); return [addDays(e, R.from), addDays(e, R.to)]; }
-    if (R.t === 'lastSun') { const last = new Date(yr, R.m, 0); const s = addDays(last, -last.getDay()); return [addDays(s, -(R.before || 0)), s]; }
-    const [fm, fd] = R.from.split('-').map(Number), [tm, td] = R.to.split('-').map(Number); const a = new Date(yr, fm - 1, fd), b = new Date(yr, tm - 1, td); if (b < a) b.setFullYear(yr + 1); return [a, b]; };
-  for (const yr of [y - 1, y, y + 1]) { const [a, b] = win(yr); a.setHours(0); b.setHours(23, 59); if (t >= a && t <= b) return { a, b, now: true }; }
-  for (const yr of [y, y + 1]) { const [a, b] = win(yr); a.setHours(0); if (a > t) return { a, b, now: false }; }
+  if (!d.rule) return null; const t = new Date(String(dateStr || today()).slice(0, 10) + 'T12:00:00'), y = t.getFullYear();
+  const win = yr => { const [day, end] = holidayDates(d.rule, yr); const a = addDays(day, -DISC_LEAD); a.setHours(0, 0, 0, 0); const b = new Date(end); b.setHours(23, 59, 0, 0); return { a, b, day }; };
+  for (const yr of [y - 1, y, y + 1]) { const w = win(yr); if (t >= w.a && t <= w.b) return Object.assign(w, { now: true }); }
+  for (const yr of [y, y + 1, y + 2]) { const w = win(yr); if (w.a > t) return Object.assign(w, { now: false }); }
   return null;
 }
-const discWhen = d => { if (!d.rule) return 'any day'; const w = discWindow(d); if (!w) return ''; const f = x => x.getDate() + ' ' + MON[x.getMonth()]; return (w.now ? 'on now · ' : '') + (ymd(w.a) === ymd(w.b) ? f(w.a) : f(w.a) + ' – ' + f(w.b)) + (w.now ? '' : ' ' + w.a.getFullYear()); };
+const discWhen = d => { if (!d.rule) return 'for chosen customers'; const w = discWindow(d); if (!w) return ''; const f = x => x.getDate() + ' ' + MON[x.getMonth()]; return (w.now ? 'on now · ' : '') + f(w.day) + ' ' + w.day.getFullYear() + ' · from ' + f(w.a); };
 const discActiveOn = (d, date) => { const w = d.rule && discWindow(d, date); return !!(w && w.now); };
 
 VIEWS.discounts = {
@@ -1387,28 +1402,29 @@ VIEWS.discounts = {
     const L = discounts(), cust = L.filter(d => d.kind === 'customer'), hol = L.filter(d => d.kind !== 'customer').map(d => ({ d, w: discWindow(d) })).sort((x, y) => (y.w && y.w.now) - (x.w && x.w.now) || (x.w ? x.w.a : 0) - (y.w ? y.w.a : 0));
     const row = d => '<button type="button" class="rblock" data-dd="' + esc(d.id) + '"' + (d.on ? '' : ' style="opacity:.55"') + '><b>' + esc(d.name) + '</b><span>' + (d.on ? numOut(num(d.pct)) + ' % off' : 'switched off') + ' · ' + esc(discWhen(d)) + '</span></button>';
     return '<div class="row" style="margin-bottom:18px;flex-wrap:nowrap"><button type="button" class="btn pri" data-dd="new">+ New discount</button></div>' +
-      '<div class="card" style="margin-bottom:16px"><h2>Customer discounts</h2><p class="small muted">Use these any day, for example for a regular customer.</p><div class="rblocks">' + cust.map(row).join('') + '</div></div>' +
-      '<div class="card"><h2>Holidays and memorable dates</h2><p class="small muted">During these dates the Order tab suggests the discount. Tap one to change the percentage or dates, or switch it off.</p><div class="rblocks">' + hol.map(x => row(x.d)).join('') + '</div></div>';
+      '<div class="card" style="margin-bottom:16px"><h2>Customer discounts</h2><p class="small muted">No dates: choose them on the Order tab for the customers who get them.</p><div class="rblocks">' + cust.map(row).join('') + '</div></div>' +
+      '<div class="card"><h2>Holidays and memorable dates</h2><p class="small muted">Each one is offered on the Order tab from 7 days before the date until the date itself, so customers can order in time. Tap one to change the percentage or dates, or switch it off.</p><div class="rblocks">' + hol.map(x => row(x.d)).join('') + '</div></div>';
   },
   after() { $('#main').onclick = e => { const b = e.target.closest('[data-dd]'); if (!b) return; discountDialog(b.dataset.dd === 'new' ? null : b.dataset.dd); }; }
 };
 function discountDialog(id) {
-  const L = discounts(), isNew = !id, d = isNew ? { id: uid('d'), name: '', nameRu: '', pct: 10, kind: 'holiday', on: true, rule: { t: 'fixed', from: today().slice(5), to: today().slice(5) } } : clone(L.find(x => x.id === id));
+  const L = discounts(), isNew = !id, d = isNew ? { id: uid('d'), name: '', nameRu: '', pct: 10, kind: 'holiday', on: true, rule: { t: 'fixed', date: today().slice(5) } } : clone(L.find(x => x.id === id));
   const mmdd = v => '2000-' + v; const fixed = d.rule && d.rule.t === 'fixed';
   openDlg('<h2>' + (isNew ? 'New discount' : esc(d.name)) + '</h2><form id="ddF"><div class="fields">' +
     fld('Name *', 'name="name" required value="' + esc(d.name) + '"') + fld('Name on receipts (Russian)', 'name="nameRu" value="' + esc(d.nameRu || '') + '"', 'shown next to "Скидка" on the receipt') +
     fld('Discount, %', 'name="pct" inputmode="decimal" required value="' + esc(numOut(num(d.pct))) + '"') +
     '<label class="f"><span>Type</span><select name="kind">' + opt('holiday', 'Holiday or date', d.kind !== 'customer') + opt('customer', 'Customer (any day)', d.kind === 'customer') + '</select></label>' +
-    (d.rule && !fixed ? '<p class="small muted" style="grid-column:1/-1;margin:0">The dates move each year (' + esc(discWhen(d)) + '); the app works them out.</p>' :
-      fld('From', 'name="from" type="date" value="' + esc(fixed ? mmdd(d.rule.from) : '') + '"', 'only day and month count; it repeats every year') + fld('To', 'name="to" type="date" value="' + esc(fixed ? mmdd(d.rule.to) : '') + '"')) +
-    '<label class="row" style="flex-wrap:nowrap;grid-column:1/-1"><input type="checkbox" name="on"' + (d.on ? ' checked' : '') + ' style="width:22px;min-height:22px"> Switched on</label></div>' +
+    '<div id="ddDate" style="grid-column:1/-1' + (d.kind === 'customer' ? ';display:none' : '') + '">' + (d.rule && !fixed ? '<p class="small muted" style="margin:0">The date moves each year (' + esc(discWhen(d)) + '); the app works it out.</p>' :
+      fld('Date of the holiday', 'name="date" type="date" value="' + esc(fixed ? mmdd(d.rule.date) : '') + '"', 'only day and month count; it repeats every year. The discount is available from 7 days before.')) + '</div>' +
+'<label class="row" style="flex-wrap:nowrap;grid-column:1/-1"><input type="checkbox" name="on"' + (d.on ? ' checked' : '') + ' style="width:22px;min-height:22px"> Switched on</label></div>' +
     '<div class="row dlgact" style="margin-top:18px;justify-content:space-between">' + (isNew ? '<span></span>' : '<button type="button" class="btn" id="ddDel">Delete</button>') + '<div class="row"><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Save</button></div></div></form>', () => {
       $('#ddF').onsubmit = e => { e.preventDefault(); const o = Object.fromEntries(new FormData(e.target)); const pct = num(o.pct);
         if (!(pct > 0 && pct <= 100)) return toast('Enter a discount between 1 and 100 %', 1);
         Object.assign(d, { name: o.name.trim(), nameRu: (o.nameRu || '').trim(), pct, kind: o.kind, on: !!o.on });
-        if (d.kind === 'customer') d.rule = null; else if (!d.rule || d.rule.t === 'fixed') { if (!o.from) return toast('Choose the dates', 1); d.rule = { t: 'fixed', from: o.from.slice(5), to: (o.to || o.from).slice(5) }; }
+        if (d.kind === 'customer') d.rule = null; else if (!d.rule || d.rule.t === 'fixed') { if (!o.date) return toast('Choose the date', 1); d.rule = { t: 'fixed', date: o.date.slice(5) }; }
         const N = discounts().slice(); const k = N.findIndex(x => x.id === d.id); if (k >= 0) N[k] = d; else N.push(d);
         saveDiscounts(N).then(() => { closeDlg(); toast('Saved'); render(); }); };
+      $('#ddF [name=kind]').onchange = e => { $('#ddDate').style.display = e.target.value === 'customer' ? 'none' : ''; };
       const del = $('#ddDel'); if (del) del.onclick = () => saveDiscounts(discounts().filter(x => x.id !== d.id)).then(() => { closeDlg(); toast('Deleted'); render(); });
     });
 }
