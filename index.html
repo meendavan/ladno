@@ -1084,6 +1084,7 @@ async function initStore() {
   else if (!S.settings.englishNames) await migrateEnglish();
   if (!S.settings.purchasesV2 || Object.values(S.ing).some(i => !i.deleted && (i.group || E.nameHasPrice(i.name)))) await migratePurchases();
   if (!S.settings.wholeV1) await migrateWhole();
+  await renameSyrniki();
   storeBadge(); render();
 }
 // Built-in starting data: the 16 recipes from the original sheet, corrected. Only ever adds records that are missing.
@@ -1107,6 +1108,14 @@ async function migratePurchases() {
   Object.values(S.ing).forEach(i => { if (i.deleted) return; if (!(i.history || []).length && isNum(num(i.purchasePrice))) i.history = [{ id: uid('pu'), date: i.purchaseDate || null, purchaseQty: i.purchaseQty, purchaseUnit: i.purchaseUnit, purchasePrice: i.purchasePrice, supplier: i.supplier || '', note: '' }];
     (i.history || []).forEach(h => { if (!h.id) h.id = uid('pu'); }); E.syncCurrent(i); });
   S.settings.purchasesV2 = true; try { await persist(); } catch (e) {}
+}
+// Plain recipe name: "Syrniki (Cottage Cheese Pancakes)" becomes "Syrniki" (also in past sales).
+async function renameSyrniki() {
+  const OLD = 'Syrniki (Cottage Cheese Pancakes)'; let changed = false;
+  Object.values(S.rec).forEach(r => { if (r.name === OLD) { r.name = 'Syrniki'; changed = true; } });
+  Object.values(S.sales).forEach(x => { if (x.productName === OLD) { x.productName = 'Syrniki'; changed = true; } });
+  Object.values(S.orders || {}).forEach(o => (o.lines || []).forEach(l => { if (l.name === OLD) { l.name = 'Syrniki'; changed = true; } }));
+  if (changed) { try { await persist(); } catch (e) {} }
 }
 // One-time update: Banana Bread is sold as one whole loaf (913 g), so one item costs the whole batch.
 async function migrateWhole() {
@@ -1338,11 +1347,16 @@ function orderTotals(o) {
   const total = sum('total'), cost = sum('cost');
   return { F, ok, items: F.reduce((s, f) => s + f.qty, 0), total, cost, profit: total - cost, margin: total > 0 ? (total - cost) / total : null };
 }
+// ---------- Receipt (always in Russian; the app itself stays English) ----------
+const RU_ING = { 'almond flour': 'миндальная мука', 'baking powder': 'разрыхлитель', 'bananas': 'бананы', 'banana': 'бананы', 'bell pepper': 'болгарский перец', 'broccoli': 'брокколи', 'butter': 'сливочное масло', 'carrots': 'морковь', 'carrot': 'морковь', 'cauliflower': 'цветная капуста', 'cheese': 'сыр', 'chicken bones': 'куриный бульон', 'chicken breast': 'куриная грудка', 'chicken liver': 'куриная печень', 'chicken thighs': 'куриное бедро', 'chickpeas': 'нут', 'chocolate': 'шоколад', 'chocolate bar': 'шоколад', 'chocolate chips': 'шоколадные капли', 'chocolate decoration': 'шоколадный декор', 'cinnamon': 'корица', 'cocoa powder': 'какао', 'cottage cheese': 'творог', 'dark chocolate': 'тёмный шоколад', 'date syrup': 'финиковый сироп', 'dates': 'финики', 'eggs': 'яйца', 'egg': 'яйца', 'extra seasoning': 'специи', 'fermented milk': 'кефир', 'flour': 'пшеничная мука', 'flour (for dusting)': 'пшеничная мука', 'fresh cream': 'сливки', 'garlic': 'чеснок', 'ground beef': 'говяжий фарш', 'hazelnut': 'фундук', 'hazelnuts': 'фундук', 'lasagna pasta': 'листы для лазаньи', 'maple syrup': 'кленовый сироп', 'mayonnaise': 'майонез', 'milk': 'молоко', 'mushrooms': 'грибы', 'nuts (mixed)': 'орехи', 'nuts': 'орехи', 'onion': 'лук', 'pineapple': 'ананас', 'pistachio paste': 'фисташковая паста', 'raisins': 'изюм', 'raspberry': 'малина', 'rice': 'рис', 'seasoning': 'приправа', 'semolina': 'манная крупа', 'sugar': 'сахар', 'tomato paste': 'томатная паста', 'tomatoes': 'помидоры', 'vanilla': 'ваниль', 'vanilla sugar': 'ванильный сахар', 'vegetable oil': 'растительное масло', 'walnuts': 'грецкие орехи', 'white bread': 'белый хлеб', 'white chocolate': 'белый шоколад', 'zucchini': 'кабачок', 'salt': 'соль', 'water': 'вода', 'black pepper': 'чёрный перец', 'olive oil': 'оливковое масло', 'honey': 'мёд', 'lemon': 'лимон', 'potatoes': 'картофель', 'cabbage': 'капуста', 'beetroot': 'свёкла', 'dill': 'укроп', 'parsley': 'петрушка', 'sour cream': 'сметана', 'pork': 'свинина', 'beef': 'говядина', 'apples': 'яблоки', 'oats': 'овсяные хлопья', 'strawberry': 'клубника', 'blueberry': 'черника', 'condensed milk': 'сгущённое молоко', 'gelatin': 'желатин', 'yeast': 'дрожжи', 'buckwheat': 'гречка', 'pasta': 'макароны', 'peas': 'горошек', 'corn': 'кукуруза', 'cream cheese': 'сливочный сыр' };
+const RU_RE = /[Ѐ-ӿ]/;
+const ruIng = i => { if (!i) return ''; if (i.nameRu && i.nameRu.trim()) return i.nameRu.trim(); if (RU_RE.test(i.name || '')) return i.name; const k = String(i.name || '').toLowerCase().trim(); return RU_ING[k] || RU_ING[k.replace(/\s*\(.*\)$/, '')] || k.replace(/\s*\(.*\)$/, ''); };
+const ruRec = r => { if (!r) return ''; return (r.nameRu && r.nameRu.trim()) || r.ruName || r.name; };
 function labelIngredients(r) {
-  if (r.labelIngredients && r.labelIngredients.trim()) return r.labelIngredients.trim();
+  if (r.labelIngredientsRu && r.labelIngredientsRu.trim()) return r.labelIngredientsRu.trim();
   const c = analyze(r).c;
-  const L = c.lines.filter(l => l.weightG || l.qty).slice().sort((a, b) => (b.weightG || 0) - (a.weightG || 0)).map(l => (l.kind === 'recipe' ? (S.rec[l.refId] || {}).name : (S.ing[l.refId] || {}).name) || l.name).filter(Boolean);
-  return [...new Set(L.map(n => n.replace(/\s*\(.*\)$/, '').toLowerCase()))].join(', ').replace(/^./, x => x.toUpperCase());
+  const L = c.lines.filter(l => l.weightG || l.qty).slice().sort((a, b) => (b.weightG || 0) - (a.weightG || 0)).map(l => l.kind === 'recipe' ? (ruRec(S.rec[l.refId]) || l.name || '').toLowerCase() : ruIng(S.ing[l.refId] || { name: l.name })).filter(Boolean);
+  return [...new Set(L)].join(', ').replace(/^./, x => x.toUpperCase());
 }
 // Nutrition is worked out from the ingredients (standard values per 100 g); nothing has to be typed in.
 const recNutrition = r => E.recipeNutrition(r, ctx());
@@ -1423,11 +1437,11 @@ function nutritionDialog(recipeId, after) {
       (n.missing.length ? msgs(['No nutrition data for: ' + n.missing.join(', ') + '. Open the ingredient to add it.'], 'warn') : '') +
       '<details style="margin-top:12px"><summary class="small">How it is worked out</summary><div class="ilist small">' + n.parts.map(p => '<div class="it"><span>' + esc(p.name) + (p.source === 'rough estimate' ? ' <span class="muted">(rough)</span>' : '') + '</span><span class="q">' + g(p.grams) + '</span><span class="c">' + nf(0, 0).format(p.kcal) + ' kcal</span></div>').join('') + row('<b>Whole batch, ' + g(n.finishedWeightG) + ' cooked</b>', '<b>' + nf(0, 0).format(n.batch.kcal) + ' kcal</b>') + '</div></details>'
       : msgs(['Nutrition cannot be worked out yet: enter the finished weight of the batch on the recipe.'], 'warn')) +
-    '<form id="nuF" style="margin-top:16px"><label class="f"><span>Ingredients (as the customer reads them)</span><textarea name="labelIngredients" rows="4">' + esc(labelIngredients(r)) + '</textarea><small>Filled in from the recipe; edit freely, e.g. to add allergens.</small></label>' +
+    '<form id="nuF" style="margin-top:16px"><label class="f"><span>Ingredients on the receipt (in Russian)</span><textarea name="labelIngredientsRu" rows="4">' + esc(labelIngredients(r)) + '</textarea><small>Filled in from the recipe; edit freely, e.g. to add allergens.</small></label>' +
     '<div class="row dlgact" style="margin-top:18px;justify-content:flex-end"><button type="button" class="btn" data-act="dlg-close">Close</button><button class="btn pri">Save</button></div></form>', () => {
       $('#nuF').onsubmit = e => { e.preventDefault(); const o = Object.fromEntries(new FormData(e.target));
-        const cur = S.rec[recipeId]; const auto = (() => { const t = cur.labelIngredients; cur.labelIngredients = ''; const a = labelIngredients(cur); cur.labelIngredients = t; return a; })();
-        put('rec', Object.assign(clone(cur), { labelIngredients: o.labelIngredients.trim() === auto ? '' : o.labelIngredients.trim(), modified: new Date().toISOString() })).then(() => { closeDlg(); toast('Saved'); after && after(); }); };
+        const cur = S.rec[recipeId]; const auto = (() => { const t = cur.labelIngredientsRu; cur.labelIngredientsRu = ''; const a = labelIngredients(cur); cur.labelIngredientsRu = t; return a; })();
+        put('rec', Object.assign(clone(cur), { labelIngredientsRu: o.labelIngredientsRu.trim() === auto ? '' : o.labelIngredientsRu.trim(), modified: new Date().toISOString() })).then(() => { closeDlg(); toast('Saved'); after && after(); }); };
     });
 }
 async function finishOrder() {
@@ -1437,7 +1451,7 @@ async function finishOrder() {
   if (o.lines.some(l => !(num(l.qty) > 0) || !(num(l.weightG) > 0))) return toast('Quantity and weight must be more than zero', 1);
   const no = 'LADNO-' + String(S.settings.nextReceipt || 1).padStart(4, '0');
   const rec = { id: o.id, no, date: o.date || today(), customer: (o.customer || '').trim(), showIngredients: !!o.showIngredients, showNutrition: !!o.showNutrition, created: new Date().toISOString(), deleted: false,
-    lines: o.lines.map((l, k) => { const f = T.F[k]; return { recipeId: l.recipeId, name: f.r.name, qty: num(l.qty), weightG: num(l.weightG), unitPrice: f.unit, total: f.total, cost: f.cost, ingredients: labelIngredients(f.r), nutrition: (() => { const n = recNutrition(f.r); return n.ok ? n.per100 : null; })() }; }),
+    lines: o.lines.map((l, k) => { const f = T.F[k]; return { recipeId: l.recipeId, name: f.r.name, nameRu: ruRec(f.r), qty: num(l.qty), weightG: num(l.weightG), unitPrice: f.unit, total: f.total, cost: f.cost, ingredients: labelIngredients(f.r), nutrition: (() => { const n = recNutrition(f.r); return n.ok ? n.per100 : null; })() }; }),
     total: T.total, cost: T.cost, phone: S.settings.businessPhone || PHONE_DEFAULT };
   await put('orders', rec);
   if (o.toSales !== false) for (const [k, l] of o.lines.entries()) { const f = T.F[k], c = f.q.c;
@@ -1451,33 +1465,63 @@ let logoImg = null;
 const loadLogo = () => logoImg ? Promise.resolve(logoImg) : new Promise(ok => { const i = new Image(); i.onload = () => { logoImg = i; ok(i); }; i.onerror = () => ok(null); i.src = 'logo.png'; });
 function wrapText(ctx, text, maxW) { const words = String(text).split(/\s+/), out = []; let line = ''; words.forEach(w => { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; }); if (line) out.push(line); return out; }
 async function drawReceipt(o) {
-  const W = 1000, P = 70, logo = await loadLogo(), FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
-  const ops = []; let y = 60;
-  const text = (t, x, size, opt) => { opt = opt || {}; const yy = y; ops.push(c => { c.font = (opt.bold ? '700 ' : '400 ') + size + 'px ' + FONT; c.fillStyle = opt.color || '#292D27'; c.textAlign = opt.align || 'left'; c.fillText(t, x, yy); }); };
+  const W = 1000, M = 40, P = 110, CW = W - 2 * P, logo = await loadLogo(), FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
+  const C = { porcelain: '#F4F0E7', green: '#455541', oat: '#B7A58A', terra: '#B66F52', stone: '#D8D4C8', ink: '#292D27', soft: '#6B7066' };
+  const rubRu = v => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(Math.round(num(v) || 0)).replace(/\s/g, ' ') + ' ₽';
+  const nRu = (v, d) => new Intl.NumberFormat('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+  const gRu = v => nRu(num(v) || 0, 0).replace(/\s/g, ' ') + ' г';
+  const dateRu = s => { const p = String(s || '').slice(0, 10).split('-'); if (p.length !== 3) return String(s || ''); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }); };
+  const ops = []; let y = M + 90;
+  const font = (size, w) => (w || 400) + ' ' + size + 'px ' + FONT;
+  const text = (t, x, size, opt) => { opt = opt || {}; const yy = y; ops.push(c => { c.font = font(size, opt.w); c.fillStyle = opt.color || C.ink; c.textAlign = opt.align || 'left'; if ('letterSpacing' in c) c.letterSpacing = (opt.ls || 0) + 'px'; c.fillText(t, x, yy); if ('letterSpacing' in c) c.letterSpacing = '0px'; }); };
   const measure = document.createElement('canvas').getContext('2d');
-  const para = (t, size, color) => { measure.font = '400 ' + size + 'px ' + FONT; wrapText(measure, t, W - 2 * P).forEach(line => { y += size * 1.35; const yy = y; ops.push(c => { c.font = '400 ' + size + 'px ' + FONT; c.fillStyle = color || '#646a5f'; c.textAlign = 'left'; c.fillText(line, P, yy); }); }); };
-  const rule = () => { y += 26; const yy = y; ops.push(c => { c.strokeStyle = '#D8D4C8'; c.lineWidth = 2; c.beginPath(); c.moveTo(P, yy); c.lineTo(W - P, yy); c.stroke(); }); y += 14; };
-  if (logo) { const s = 220, yy = y; ops.push(c => c.drawImage(logo, (W - s) / 2, yy, s, s * logo.height / logo.width)); y += s * logo.height / logo.width + 20; }
-  y += 30; text(o.phone || PHONE_DEFAULT, W / 2, 30, { align: 'center', color: '#455541', bold: true });
-  rule(); y += 30;
-  text('Receipt ' + o.no, P, 30, { bold: true }); text(fdate(o.date).replace(/<[^>]+>/g, ''), W - P, 28, { align: 'right', color: '#646a5f' });
-  if (o.customer) { y += 42; text('For ' + o.customer, P, 28, { color: '#646a5f' }); }
-  rule();
-  o.lines.forEach(l => {
-    y += 40; text(l.name, P, 31, { bold: true }); text(rub(l.total), W - P, 31, { align: 'right', bold: true });
-    y += 38; text(numOut(l.qty) + ' × ' + g(l.weightG).replace(/&nbsp;/g, ' ') + ' · ' + rub(l.unitPrice) + ' each', P, 25, { color: '#646a5f' });
-    if (o.showIngredients && l.ingredients) { y += 6; para('Ingredients: ' + l.ingredients, 22); }
-    const nu = l.nutrition && isNum(num(l.nutrition.kcal)) && !('source' in l.nutrition) ? l.nutrition : (S.rec[l.recipeId] ? (recNutrition(S.rec[l.recipeId]).per100 || null) : null);
-    if (o.showNutrition && nu) { const t = nutritionText(nu, l.weightG); if (t) { y += 4; para(t, 22, '#455541'); } }
-    y += 16;
+  const para = (t, size, color, maxW, x, lh) => { measure.font = font(size); wrapText(measure, t, maxW).forEach(line => { y += size * (lh || 1.5); const yy = y; ops.push(c => { c.font = font(size); c.fillStyle = color || C.soft; c.textAlign = 'left'; c.fillText(line, x == null ? P : x, yy); }); }); };
+  const rrect = (c, x, yy, w, h, r) => { c.beginPath(); c.moveTo(x + r, yy); c.arcTo(x + w, yy, x + w, yy + h, r); c.arcTo(x + w, yy + h, x, yy + h, r); c.arcTo(x, yy + h, x, yy, r); c.arcTo(x, yy, x + w, yy, r); c.closePath(); };
+  const box = (x, yy, w, h, r, fill) => ops.unshift(c => { c.fillStyle = fill; rrect(c, x, yy, w, h, r); c.fill(); });
+  const line = (x1, x2, color, dash) => { const yy = y; ops.push(c => { c.save(); c.strokeStyle = color || C.stone; c.lineWidth = 2; if (dash) c.setLineDash(dash); c.beginPath(); c.moveTo(x1, yy); c.lineTo(x2, yy); c.stroke(); c.restore(); }); };
+  // Header
+  if (logo) { const s = 230, h = s * logo.height / logo.width, yy = y; ops.push(c => c.drawImage(logo, (W - s) / 2, yy, s, h)); y += h; }
+  y += 74; text('ЧЕК № ' + o.no.replace(/^LADNO-/, ''), W / 2, 22, { align: 'center', color: C.oat, w: 600, ls: 4 });
+  y += 46; text(dateRu(o.date), W / 2, 30, { align: 'center', color: C.ink });
+  if (o.customer) { y += 44; text('Для: ' + o.customer, W / 2, 26, { align: 'center', color: C.soft }); }
+  y += 56; line(W / 2 - 60, W / 2 + 60, C.oat); y += 30;
+  // Items
+  const NUT = [['Энергетическая ценность', 'kcal', 'ккал', 0], ['Белки', 'protein', 'г', 1], ['Жиры', 'fat', 'г', 1], ['Углеводы', 'carbs', 'г', 1]];
+  o.lines.forEach((l, k) => {
+    const r = S.rec[l.recipeId];
+    const name = l.nameRu || (r ? ruRec(r) : '') || l.name;
+    const ingr = l.ingredients && RU_RE.test(l.ingredients) ? l.ingredients : (r ? labelIngredients(r) : l.ingredients);
+    if (k) { y += 34; line(P, W - P, C.stone, [4, 8]); y += 6; }
+    y += 54; measure.font = font(34, 600); const nm = wrapText(measure, name, CW - 220);
+    nm.forEach((t, j) => { if (j) y += 44; text(t, P, 34, { w: 600 }); if (!j) text(rubRu(l.total), W - P, 34, { align: 'right', w: 600 }); });
+    y += 42; text(nRu(num(l.qty) || 0, 0) + ' × ' + gRu(l.weightG) + '  ·  ' + rubRu(l.unitPrice) + ' за шт.', P, 25, { color: C.soft });
+    if (o.showIngredients && ingr) { y += 46; text('СОСТАВ', P, 19, { color: C.oat, w: 600, ls: 3 }); y -= 4; para(ingr, 24, C.ink, CW * 0.75, P, 1.55); }
+    const nu = l.nutrition && isNum(num(l.nutrition.kcal)) && !('source' in l.nutrition) ? l.nutrition : (r ? (recNutrition(r).per100 || null) : null);
+    if (o.showNutrition && nu && isNum(num(nu.kcal))) {
+      const w = num(l.weightG) || 0, TW = CW, rowH = 50, cA = P + 30, cB = P + TW - 230, cC = P + TW - 30;
+      y += 40; const top = y; y += 50;
+      text('ПИЩЕВАЯ ЦЕННОСТЬ', cA, 19, { color: C.green, w: 600, ls: 3 }); text('на 100 г', cB, 21, { align: 'right', color: C.soft }); if (w) text('на ' + gRu(w), cC, 21, { align: 'right', color: C.soft });
+      y += 20; line(cA, cC, C.stone);
+      NUT.forEach(([lab, key, unit, d], j) => { const v = num(nu[key]); if (!isNum(v)) return; y += rowH; const bold = j === 0 ? 600 : 400;
+        text(lab, cA, 25, { color: C.ink, w: bold }); text(nRu(v, d) + ' ' + unit, cB, 25, { align: 'right', color: C.ink, w: bold }); if (w) text(nRu(v * w / 100, d) + ' ' + unit, cC, 25, { align: 'right', color: C.ink, w: bold });
+        if (j < NUT.length - 1) { y += 18; line(cA, cC, '#E6E1D6'); y -= 18; } });
+      y += 30; box(P, top, TW, y - top, 24, C.porcelain);
+    }
   });
-  rule(); y += 46;
-  text('Total', P, 38, { bold: true }); text(rub(o.total), W - P, 40, { align: 'right', bold: true, color: '#455541' });
-  if (o.showNutrition) { y += 30; para('Nutritional values are estimates worked out from the ingredients using standard food data.', 20, '#8a8f85'); }
-  y += 70; text('Thank you!', W / 2, 30, { align: 'center', color: '#455541' });
-  y += 60;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = Math.ceil(y);
-  const c = cv.getContext('2d'); c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, cv.height); c.textBaseline = 'alphabetic';
+  // Total
+  y += 56; const tTop = y; y += 62; text('Итого', P + 36, 32, { color: '#ffffff', w: 500 }); text(rubRu(o.total), W - P - 36, 44, { align: 'right', color: '#ffffff', w: 700 }); y += 38; box(P, tTop, CW, y - tTop, 26, C.green);
+  if (o.showNutrition) { y += 22; para('Пищевая ценность рассчитана по составу продуктов и является ориентировочной.', 20, '#8a8f85', CW, P, 1.5); }
+  // Footer
+  y += 76; line(W / 2 - 60, W / 2 + 60, C.oat);
+  y += 66; text('Чтобы сделать новый заказ,', W / 2, 26, { align: 'center', color: C.soft });
+  y += 38; text('звоните или пишите:', W / 2, 26, { align: 'center', color: C.soft });
+  y += 54; text(o.phone || S.settings.businessPhone || PHONE_DEFAULT, W / 2, 36, { align: 'center', color: C.green, w: 700 });
+  y += 86; text('Спасибо!', W / 2, 46, { align: 'center', color: C.terra, w: 600 });
+  y += 90;
+  const H = Math.ceil(y + M);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'); c.fillStyle = C.porcelain; c.fillRect(0, 0, W, H); c.textBaseline = 'alphabetic';
+  c.fillStyle = '#ffffff'; rrect(c, M, M, W - 2 * M, H - 2 * M, 40); c.fill();
   ops.forEach(f => f(c)); return cv;
 }
 function pdfFromJpeg(jpegBytes, wPx, hPx) {
@@ -1623,7 +1667,7 @@ function makeEditor(d, srcId) {
     return '<div class="top"><div><p><a href="#recipes">← Recipes</a></p><h1 id="edTitle">' + esc(d.name || 'New recipe') + '</h1><p>' + (d.version ? 'Version ' + esc(d.version) + ' · created ' + fdate(d.created) + ' · edited ' + fdate(d.modified) : 'Not saved yet') + (d.archived ? ' · <span class="tag mid">archived</span>' : '') + '</p></div>' +
       '<div class="row"><span id="dirty" class="small muted"></span><button class="btn pri" data-act="rec-save">Save</button>' + (srcId !== 'new' ? '<button class="btn" data-act="rec-dup">Duplicate</button><button class="btn" data-act="rec-arch">' + (d.archived ? 'Unarchive' : 'Archive') + '</button><button class="btn warn" data-act="rec-del">Delete</button>' : '') + '</div></div>' + legend +
       '<div class="split"><div class="grid">' +
-      '<div class="card"><h2>Product</h2><div class="fields">' + fld('Recipe name *', 'data-f="name" value="' + esc(d.name) + '" required') +
+      '<div class="card"><h2>Product</h2><div class="fields">' + fld('Recipe name *', 'data-f="name" value="' + esc(d.name) + '" required') + fld('Name on receipts (Russian)', 'data-f="nameRu" value="' + esc(d.nameRu || d.ruName || '') + '" placeholder="e.g. Сырники"') +
         '<label class="f"><span>Category</span><select data-f="category">' + REC_CATS.concat(d.category && !REC_CATS.includes(d.category) ? [d.category] : []).map(c => opt(c, c, d.category === c)).join('') + '</select></label></div>' +
         '<label class="f" style="margin-top:12px"><span>Description</span><textarea data-f="description">' + esc(d.description) + '</textarea></label></div>' +
       '<div class="card"><h2>Ingredients</h2><p class="small muted">Enter the quantity that goes into one batch. The cost comes from today\'s purchase price.</p><div class="scroll"><table class="lines"><thead><tr><th>Ingredient (purchased weight · price paid)</th><th>Used</th><th>Unit</th><th class="n">Unit cost</th><th class="n">Recipe cost</th><th></th></tr></thead><tbody id="lines">' + d.lines.map(lineRow).join('') + '</tbody></table></div><div id="lineTot" class="res" style="margin-top:10px"></div>' +
@@ -1824,6 +1868,7 @@ function itemDialog(id, afterSave, pack) {
     '<div class="sec" style="margin-top:14px">Current prices</div><div class="fields" id="itCur"></div>' +
     '<div class="fields" style="margin-top:16px">' +
     fld('Name *', 'name="name" required value="' + esc(i.name) + '"', pack ? 'e.g. 500 ml container, jar lid, gift box' : '') +
+    (pack ? '' : fld('Name on receipts (Russian)', 'name="nameRu" value="' + esc(i.nameRu || '') + '" placeholder="' + esc(i.name ? ruIng(Object.assign({}, i, { nameRu: '' })) : 'e.g. сливочное масло') + '"', 'leave empty to use the built-in Russian name')) +
     (pack ? '' : '<label class="f"><span>Category</span><select name="category">' + ING_CATS.concat(i.category && !ING_CATS.includes(i.category) ? [i.category] : []).map(c => opt(c, c, i.category === c)).join('') + '</select></label>' +
       fld('Wastage, %', 'name="wastagePct" inputmode="decimal" value="' + esc(numOut(num(i.wastagePct))) + '"', 'peel and trim; the cost is spread over the usable weight') +
       fld('Weight of 1 piece, g', 'name="gramsPerUnit" inputmode="decimal" value="' + esc(numOut(num(i.gramsPerUnit))) + '"', 'for items bought by the piece: eggs, bananas') +
