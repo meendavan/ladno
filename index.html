@@ -93,6 +93,8 @@ main{max-width:1100px;margin:0 auto;padding:26px 16px calc(90px + env(safe-area-
 .pill .rd{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;display:inline-block;position:relative;opacity:.8}
 .pill[aria-checked=true] .rd::after{content:"";position:absolute;inset:3px;border-radius:50%;background:currentColor}
 .pills.wrap{flex-wrap:wrap;overflow:visible}
+@media(max-width:900px){.card,.rcard,.kpi,.tile,.rblock{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.card{background:rgba(255,255,255,.74)}}
+.grid.g2>.card{min-width:0}
 .rblocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .rblock{display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-height:96px;text-align:left;padding:18px 18px;border-radius:20px;border:1px solid var(--glassedge);background:var(--glass2);box-shadow:var(--shadow);color:var(--ink);font:inherit;cursor:pointer;transition:transform .16s var(--ease),background .2s}
 .rblock b{font-size:17px;line-height:1.3;font-weight:650}
@@ -415,7 +417,7 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
     return { ok: true, errors: [], baseUnit: BASE[u.dim], baseQty: baseQty, costPerBase: cpb, wastage: w / 100, effectiveCostPerBase: cpb / (1 - w / 100) };
   }
   function priceChange(ing) {
-    var h = purchases(ing);
+    var h = purchases(ing).filter(function (x) { return x.date; }); // a change only counts when both purchases have dates
     if (h.length < 2) return null;
     var a = ingredientCost(h[h.length - 2]), b = ingredientCost(h[h.length - 1]);
     if (!a.ok || !b.ok || a.baseUnit !== b.baseUnit || a.costPerBase === 0) return null;
@@ -805,7 +807,7 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
     // 6. Price change flows into recipes
     var ings2 = Object.assign({}, ings, { butter: ing('butter', 500, 'g', 300) });
     t('Butter up to ₽300 → recipe ₽108', E.calcRecipe(r1, { ingredients: ings2 }).ingredientCost, 108);
-    var bH = ing('butter', 500, 'g', 300, { history: [{ purchaseQty: 500, purchaseUnit: 'g', purchasePrice: 250 }, { purchaseQty: 500, purchaseUnit: 'g', purchasePrice: 300 }] });
+    var bH = ing('butter', 500, 'g', 300, { history: [{ date: '2026-01-01', purchaseQty: 500, purchaseUnit: 'g', purchasePrice: 250 }, { date: '2026-02-01', purchaseQty: 500, purchaseUnit: 'g', purchasePrice: 300 }] });
     t('Butter price change +20 %', E.priceChange(bH).change, 0.2);
     t('Costing at the previous price = ₽98', E.calcRecipe(r1, { ingredients: Object.assign({}, ings, { butter: bH }), usePrevious: true }).ingredientCost, 98);
 
@@ -949,6 +951,7 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
     t('… costs ₽20 more per batch (200 g × ₽0.10)', pi.extraPerBatch, 20);
     t('… cheapest so far was the Market', pi.lowestSupplier, 'Market');
     t('… buying there again would save ₽20 per batch', pi.savingPerBatch, 20);
+    t('No price change between undated purchases (order unknown)', E.priceChange({ history: [{ purchaseQty: 1, purchaseUnit: 'g', purchasePrice: 1 }, { purchaseQty: 1, purchaseUnit: 'g', purchasePrice: 2 }] }), null);
     return out;
   };
 });
@@ -1080,8 +1083,8 @@ function currentPrice(r, c) {
   if (isNum(cp) && cp > 0) return { price: cp, src: 'entered' };
   const s = lastSale(r.id);
   if (s && isNum(num(s.price)) && num(s.weightG) > 0 && isNum(c.portionWeightG)) {
-    const items = num(s.items) > 0 ? num(s.items) : num(s.weightG) / c.portionWeightG;
-    return { price: num(s.price) / items, src: 'from the last sale, ' + fdate(s.date), sale: s };
+    // Scale the last sale to one usual pack by weight (a 473 g sale says little about a 2,000 g pack otherwise)
+    return { price: num(s.price) / num(s.weightG) * c.portionWeightG, src: 'from the last sale, ' + fdate(s.date) + ' (scaled to ' + g(c.portionWeightG) + ')', sale: s };
   }
   return null;
 }
@@ -1180,52 +1183,61 @@ VIEWS.home = {
     const recs = live(S.rec).filter(r => !r.archived);
     if (!recs.length && !live(S.ing).length) return '<div class="top"><div><h1>Welcome to LADNO</h1><p>Recipe costing, packaging and pricing. Everything you enter stays on this device.</p></div></div><div class="card empty"><p>There is no data on this device yet.</p><div class="row" style="justify-content:center"><label class="btn pri">Load backup<input type="file" accept=".json,application/json" data-restore hidden></label><a class="btn" href="#ingredients">Start from scratch</a></div><p class="small" style="margin-top:14px">Tap Settings (the gear) and choose Restore originals to load the 16 recipes from your sheet. See <a href="#audit">Sheet audit</a> for what was fixed.</p></div>';
     const cats = [...new Set(recs.map(r => r.category || 'Uncategorised'))].sort();
-    let sel = recs.filter(r => (!F.cat || (r.category || 'Uncategorised') === F.cat) && (!F.rec || r.id === F.rec));
+    const sel = recs.filter(r => (!F.cat || (r.category || 'Uncategorised') === F.cat) && (!F.rec || r.id === F.rec));
     const A = sel.map(r => analyze(r)), ok = A.filter(a => a.c.ok && a.pr.ok && isNum(effMargin(a)));
-    const totalCost = A.filter(a => a.c.ok).reduce((s, a) => s + a.c.totalBatchCost, 0);
     const avgM = ok.length ? ok.reduce((s, a) => s + effMargin(a), 0) / ok.length : null;
     const avgK = ok.length ? ok.reduce((s, a) => s + effMarkup(a), 0) / ok.length : null;
     const sorted = ok.slice().sort((x, y) => effMargin(y) - effMargin(x));
-    const rv = A.map(a => ({ a, why: review(a) })).filter(x => x.why.length);
-    const rvPrice = rv.filter(x => x.why.some(w => w !== 'finished weight not weighed')).length, unweighed = A.filter(a => a.c.warnings.some(w => w.code === 'yield_assumed')).length;
+    const tol = S.settings.tolerance;
+    // Prices to review: the price itself needs attention (below cost, below target, or no full costing)
+    const toReview = A.map(a => {
+      const why = []; let lvl = 'mid';
+      if (!a.c.ok) { why.push(a.c.errors.some(e => e.code === 'line_errors') ? 'an ingredient has no price' : 'costs incomplete'); lvl = 'bad'; }
+      else if (a.pr.ok && a.pr.current) {
+        if (a.pr.current.price < a.pr.costPortion) { why.push('selling below cost'); lvl = 'bad'; }
+        else if (a.pr.current.margin < a.pr.targetMargin - tol) why.push('margin ' + pct(a.pr.current.margin, 0) + ', target ' + pct(a.pr.targetMargin, 0));
+      }
+      return { a, why, lvl };
+    }).filter(x => x.why.length).sort((x, y) => (x.lvl === 'bad' ? 0 : 1) - (y.lvl === 'bad' ? 0 : 1) || (effMargin(x.a) || -9) - (effMargin(y.a) || -9));
+    const unweighed = A.filter(a => a.c.warnings.some(w => w.code === 'yield_assumed'));
     const sales = live(S.sales).filter(s => (!F.from || s.date >= F.from) && (!F.to || s.date <= F.to) && (!F.rec || s.recipeId === F.rec) && (!F.cat || ((S.rec[s.recipeId] || {}).category || 'Uncategorised') === F.cat));
     const sTot = E.aggregateSales(sales, () => 'all')[0];
     const months = E.aggregateSales(sales, s => s.date.slice(0, 7));
+    const byProd = E.aggregateSales(sales, s => s.recipeId).map(o => Object.assign(o, { name: S.rec[o.key] ? S.rec[o.key].name : o.key })).sort((a, b) => b.revenue - a.revenue);
+    const dates = sales.map(s => s.date).sort();
     const byCat = {};
     A.filter(a => a.c.ok).forEach(a => { a.c.lines.forEach(l => { if (!l.ok) return; const k = l.category || 'Other'; byCat[k] = (byCat[k] || 0) + l.cost; }); if (a.c.packagingBatch) byCat.Packaging = (byCat.Packaging || 0) + a.c.packagingBatch; });
     const catPerf = {};
     ok.forEach(a => { const k = a.r.category || 'Uncategorised'; const o = catPerf[k] || (catPerf[k] = { n: 0, m: 0, gp: 0 }); o.n++; o.m += effMargin(a); o.gp += (a.pr.current ? a.pr.current.grossProfit : a.pr.gpPortion) || 0; });
-    const ups = live(S.ing).map(i => ({ i, ch: E.priceChange(i) })).filter(x => x.ch && Math.abs(x.ch.change) > 0.0001).sort((a, b) => b.ch.change - a.ch.change);
-    const multi = ups.filter(x => usage(x.i.id).length >= 2);
-    const declining = A.filter(a => a.c.ok).map(a => ({ a, prev: E.calcRecipe(a.r, Object.assign(ctx(), { usePrevious: true })) })).filter(x => x.prev.ok && x.prev.totalBatchCost < x.a.c.totalBatchCost - 0.005);
-    const opps = ok.filter(a => a.pr.current && a.pr.current.margin < a.pr.targetMargin - S.settings.tolerance);
-    const filt = '<details class="card" style="margin-bottom:16px"' + (F.cat || F.rec || F.from || F.to || innerWidth > 900 ? ' open' : '') + '><summary>Filters</summary><div class="fields" style="margin-top:10px"><label class="f"><span>Category</span><select data-filter="cat">' + opt('', 'All categories') + cats.map(c => opt(c, c, F.cat === c)).join('') + '</select></label><label class="f"><span>Recipe</span><select data-filter="rec">' + opt('', 'All recipes') + recs.slice().sort(byName).map(r => opt(r.id, r.name, F.rec === r.id)).join('') + '</select></label><label class="f"><span>Sales from</span><input type="date" data-filter="from" value="' + esc(F.from) + '"></label><label class="f"><span>to</span><input type="date" data-filter="to" value="' + esc(F.to) + '"></label></div></details>';
-    const top3 = arr => arr.slice(0, 3).map(a => '<a href="#recipe-' + esc(a.r.id) + '">' + esc(a.r.name) + '</a> ' + pct(effMargin(a))).join('<br>');
-    return '<div class="top"><div><h1>' + (avgM !== null ? 'Average gross margin ' + pct(avgM) : 'Business overview') + '</h1><p>' + recs.length + ' active recipes · ' + liveIng().length + ' ingredients · ' + livePack().length + ' packaging items · every figure is calculated from your saved data</p></div><div class="row"><button class="btn" data-act="xlsx">Export to Excel</button></div></div>' + filt +
-      '<div class="kpis">' +
-      '<div class="kpi hero"><span>Average gross margin</span><b>' + pct(avgM) + '</b><small>average markup ' + pct(avgK) + ' · ' + ok.length + ' of ' + A.length + ' recipes costed</small></div>' +
-      '<div class="kpi"><span>Cost of one batch of each</span><b>' + rub(totalCost, 0) + '</b><small>ingredients, packaging and other costs</small></div>' +
-      '<div class="kpi"><span>Highest margin</span><b class="small" style="font-size:16px">' + (sorted.length ? top3(sorted) : '—') + '</b></div>' +
-      '<div class="kpi"><span>Lowest margin</span><b class="small" style="font-size:16px">' + (sorted.length ? top3(sorted.slice().reverse()) : '—') + '</b></div>' +
-      '<div class="kpi"><span>Prices to review</span><b style="color:var(--accent)">' + rvPrice + '</b><small>of ' + A.length + ' recipes' + (unweighed ? ' · ' + unweighed + ' more with an unweighed batch' : '') + '</small></div>' +
-      '<div class="kpi"><span>Sales in the log</span><b>' + (sTot ? rub(sTot.revenue, 0) : '—') + '</b><small>' + (sTot ? 'gross profit ' + rub(sTot.grossProfit, 0) + ' · margin ' + pct(sTot.margin) : 'no sales in this period') + '</small></div>' +
-      '</div>' +
+    const filt = '<details class="card" style="margin-bottom:18px"' + (F.cat || F.rec || F.from || F.to ? ' open' : '') + '><summary>Filters</summary><div class="fields" style="margin-top:10px"><label class="f"><span>Category</span><select data-filter="cat">' + opt('', 'All categories') + cats.map(c => opt(c, c, F.cat === c)).join('') + '</select></label><label class="f"><span>Recipe</span><select data-filter="rec">' + opt('', 'All recipes') + recs.slice().sort(byName).map(r => opt(r.id, r.name, F.rec === r.id)).join('') + '</select></label><label class="f"><span>Sales from</span><input type="date" data-filter="from" value="' + esc(F.from) + '"></label><label class="f"><span>to</span><input type="date" data-filter="to" value="' + esc(F.to) + '"></label></div></details>';
+    const priceOf = a => a.pr.current ? a.pr.current.price : a.pr.finalPortion;
+    const card = (a, right, meta) => '<a class="rcard" href="#r-' + esc(a.r.id) + '"><div><div class="nm">' + esc(a.r.name) + '</div><div class="meta">' + meta + '</div></div><div class="row" style="gap:6px;flex-wrap:nowrap"><div class="pr">' + right + '</div><span class="chev" aria-hidden="true">›</span></div></a>';
+    const mcard = a => card(a, '<b>' + pct(effMargin(a), 0) + '</b><span class="tag ' + (effMargin(a) < a.pr.targetMargin - tol ? 'mid' : 'ok') + '">target ' + pct(a.pr.targetMargin, 0) + '</span>', esc(a.r.category || '') + ' · sells at ' + rub(priceOf(a), 0) + ', costs ' + rub(a.pr.costPortion, 0));
+    const tile = (l, v, hero) => '<div class="tile' + (hero ? ' hero' : '') + '"><span>' + l + '</span><b>' + v + '</b></div>';
+    return '<div class="narrow"><div class="top"><div><h1>Overview</h1><p>' + recs.length + ' recipes · gross margin = profit before rent, delivery and taxes</p></div><button class="btn" data-act="xlsx">Export</button></div>' + filt +
+      // 1. Prices to review (urgent)
+      '<div class="card" style="margin-bottom:18px;border-color:' + (toReview.length ? 'rgba(182,111,82,.45)' : 'var(--glassedge)') + '"><h2>Prices to review' + (toReview.length ? ' <span class="tag bad">' + toReview.length + '</span>' : '') + '</h2>' +
+        (toReview.length ? '<p class="small muted" style="margin-top:0">Recipes whose current price is below cost or below its target margin. Tap one, then Price it.</p><div class="rlist">' + toReview.map(x => card(x.a, x.a.pr.ok && isNum(x.a.pr.finalPortion) ? '<b>' + rub(x.a.pr.finalPortion, 0) + '</b><span class="tag ok">suggested</span>' : '<span class="tag bad">fix costs</span>', '<b style="color:' + (x.lvl === 'bad' ? 'var(--terracotta)' : '#8a6d3b') + '">' + esc(x.why.join('; ')) + '</b>' + (x.a.pr.current ? ' now ' + rub(x.a.pr.current.price, 0) : ''))).join('') + '</div>' : '<p class="muted" style="margin:0">All prices are on target. Nothing to review.</p>') + '</div>' +
+      // 2. Key numbers
+      '<div class="tiles">' + tile('Average gross margin', pct(avgM), true) + tile('Average markup', pct(avgK)) + tile('Sales revenue', sTot ? rub(sTot.revenue, 0) : '—') + tile('Gross profit', sTot ? rub(sTot.grossProfit, 0) : '—') + '</div>' +
+      '<p class="small muted" style="margin:-6px 0 18px">' + ok.length + ' of ' + A.length + ' recipes fully costed.' + (sTot ? ' Sales from ' + fdate(dates[0]) + ' to ' + fdate(dates[dates.length - 1]) + '.' : '') + '</p>' +
+      // 3. Highest / lowest margins
       '<div class="grid g2">' +
-      '<div class="card"><h2>Item cost and price</h2><p class="small muted">Green: cost of one item including packaging. Beige: price (current, or recommended if none is recorded).</p>' +
-        (ok.length ? (() => { const mx = Math.max(...ok.map(b => Math.max(b.pr.costPortion, b.pr.current ? b.pr.current.price : b.pr.finalPortion))); return '<div class="bars">' + ok.slice().sort((x, y) => y.pr.costPortion - x.pr.costPortion).map(a => { const p = a.pr.current ? a.pr.current.price : a.pr.finalPortion; return '<div class="bar"><span class="nm"><a href="#recipe-' + esc(a.r.id) + '">' + esc(a.r.name) + '</a></span><div><div class="tr" style="height:9px;margin-bottom:3px"><div class="fl" style="width:' + (a.pr.costPortion / mx * 100) + '%"></div></div><div class="tr" style="height:9px"><div class="fl o" style="width:' + (p / mx * 100) + '%"></div></div></div><b class="small">' + rub(a.pr.costPortion) + ' → ' + rub(p, 0) + '</b></div>'; }).join('') + '</div>'; })() : '<p class="muted">No recipe is fully costed yet.</p>') + '</div>' +
-      '<div class="card"><h2>Gross margin by product</h2><p class="small muted">The dark mark is the recipe\'s target margin.</p>' +
-        (ok.length ? bars(sorted.map(a => ({ l: a.r.name, v: Math.max(0, effMargin(a)), mk: a.pr.targetMargin, t: pct(effMargin(a)), c: effMargin(a) < a.pr.targetMargin - S.settings.tolerance ? 't' : '' })), { max: 1 }) : '<p class="muted">No data.</p>') + '</div>' +
-      '<div class="card"><h2>Needs attention</h2>' + (rv.length ? '<ul class="ins">' + rv.map(x => '<li class="' + (x.why.some(w => /below cost|incomplete|no price/.test(w)) ? 'bad' : '') + '"><a href="#recipe-' + esc(x.a.r.id) + '"><b>' + esc(x.a.r.name) + '</b></a>: ' + esc(x.why.join('; ')) + '</li>').join('') + '</ul>' : '<p class="muted">Every recipe is costed and on target.</p>') + '</div>' +
-      '<div class="card"><h2>Signals</h2><ul class="ins">' +
-        (ups.length ? ups.slice(0, 6).map(x => '<li class="' + (x.ch.change > 0 ? 'bad' : 'ok') + '">' + esc(x.i.name) + (x.ch.change > 0 ? ': price up ' : ': price down ') + pct(Math.abs(x.ch.change)) + ' (' + rubg(x.ch.from) + ' → ' + rubg(x.ch.to) + ' per ' + per(E.baseUnitOf(x.i.purchaseUnit)) + ')' + (usage(x.i.id).length ? ', used in ' + usage(x.i.id).length + ' recipe(s)' : '') + '</li>').join('') : '<li>No purchase price changes yet. Price history builds up as you update prices on ingredients and packaging.</li>') +
-        multi.map(x => '<li>The price change for "' + esc(x.i.name) + '" affects ' + usage(x.i.id).length + ' recipes: ' + usage(x.i.id).map(r => esc(r.name)).join(', ') + '</li>').join('') +
-        declining.map(x => '<li class="bad">Margin falling on "' + esc(x.a.r.name) + '": batch cost rose from ' + rub(x.prev.totalBatchCost) + ' to ' + rub(x.a.c.totalBatchCost) + '</li>').join('') +
-        opps.map(a => '<li class="ok">"' + esc(a.r.name) + '": the price ' + rub(a.pr.current.price) + ' (' + esc(a.cur.src) + ') gives a ' + pct(a.pr.current.margin) + ' margin. ' + rub(a.pr.finalPortion) + ' reaches the ' + pct(a.pr.targetMargin) + ' target and adds ' + rub(a.pr.finalPortion - a.pr.current.price) + ' gross profit per item.</li>').join('') +
-      '</ul></div>' +
-      '<div class="card"><h2>Where the money goes</h2><p class="small muted">One batch of each costed recipe, by ingredient group and packaging.</p>' + (Object.keys(byCat).length ? bars(Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ l: k, v, t: rub(v, 0), c: k === 'Packaging' ? 'o' : '' }))) : '<p class="muted">No data.</p>') + '</div>' +
-      '<div class="card"><h2>Product categories</h2>' + (Object.keys(catPerf).length ? '<table class="stack"><thead><tr><th>Category</th><th class="n">Recipes</th><th class="n">Avg margin</th><th class="n">Avg profit per item</th></tr></thead><tbody>' + Object.entries(catPerf).sort((a, b) => b[1].m / b[1].n - a[1].m / a[1].n).map(([k, o]) => '<tr><td>' + esc(k) + '</td><td class="n">' + o.n + '</td><td class="n">' + pct(o.m / o.n) + '</td><td class="n">' + rub(o.gp / o.n) + '</td></tr>').join('') + '</tbody></table>' : '<p class="muted">No data.</p>') + '</div>' +
-      '<div class="card"><h2>Sales by month</h2>' + (months.length ? bars(months.map(m => ({ l: monthName(m.key), v: m.revenue, t: rub(m.revenue, 0) + ' · ' + pct(m.margin) }))) + '<p class="small muted">From the sales log: revenue and gross margin, with cost as recorded on each sale.</p>' : '<p class="muted">No sales in this period.</p>') + '</div>' +
-      '</div><p class="small muted" style="margin-top:18px">All profit figures are gross profit: sales minus production cost (ingredients, packaging and the other costs you enter). It is not net profit: rent, delivery, taxes and other business costs are not included.</p>';
+      '<div class="card"><h2>Highest margins</h2>' + (sorted.length ? '<div class="rlist">' + sorted.slice(0, 3).map(mcard).join('') + '</div>' : '<p class="muted">No recipe is fully costed yet.</p>') + '</div>' +
+      '<div class="card"><h2>Lowest margins</h2>' + (sorted.length ? '<div class="rlist">' + sorted.slice(-3).reverse().map(mcard).join('') + '</div>' : '<p class="muted">No recipe is fully costed yet.</p>') + '</div>' +
+      // 4. Sales in the log
+      '<div class="card"><h2>Sales in the log</h2>' + (sTot ? '<div class="tiles" style="grid-template-columns:repeat(2,minmax(0,1fr))">' + tile('Sales recorded', sales.length) + tile('Revenue', rub(sTot.revenue, 0)) + tile('Cost of what was sold', rub(sTot.cost, 0)) + tile('Gross profit · margin', rub(sTot.grossProfit, 0) + ' · ' + pct(sTot.margin, 0)) + '</div>' +
+        '<div class="sec">By month</div><div class="ilist">' + months.map(m => '<div class="it"><span>' + esc(monthName(m.key)) + '</span><span class="q">' + pct(m.margin, 0) + ' margin</span><span class="c">' + rub(m.revenue, 0) + '</span></div>').join('') + '</div>' +
+        '<div class="sec" style="margin-top:14px">Best sellers</div><div class="ilist">' + byProd.slice(0, 5).map(m => '<div class="it"><span>' + esc(m.name) + '</span><span class="q">' + m.count + ' sold · ' + pct(m.margin, 0) + '</span><span class="c">' + rub(m.revenue, 0) + '</span></div>').join('') + '</div>' +
+        '<p class="small muted">Each sale keeps the cost of its own day. Revenue is what customers paid; gross profit is revenue minus ingredients and packaging.</p><a class="btn sm" href="#sales">Open the sales log</a>' : '<p class="muted">No sales in this period. Add sales on the Sales tab.</p><a class="btn sm" href="#sales">Open the sales log</a>') + '</div>' +
+      // 5. Margin by product
+      '<div class="card"><h2>Gross margin by product</h2><p class="small muted" style="margin-top:0">Bar: current margin. Dark mark: the recipe\'s target, which you set on each recipe under Edit → Price and profit. New recipes start at ' + pct(S.settings.defaultMargin, 0) + ' (Settings).</p>' +
+        (ok.length ? bars(sorted.map(a => ({ l: a.r.name, v: Math.max(0, effMargin(a)), mk: a.pr.targetMargin, t: pct(effMargin(a), 0), c: effMargin(a) < a.pr.targetMargin - tol ? 't' : '' })), { max: 1 }) : '<p class="muted">No data.</p>') + '</div>' +
+      // 6. Data to complete (short, folded)
+      (unweighed.length ? '<details class="card pw"><summary><h2 style="display:inline;margin:0">Needs attention</h2> <span class="tag mid">' + unweighed.length + '</span></summary><p class="small muted" style="margin-top:12px">These recipes have never had a cooked batch weighed, so their cost per gram is an estimate. Weigh one batch and enter it on the recipe.</p><div class="ilist">' + unweighed.map(a => '<a class="it" href="#recipe-' + esc(a.r.id) + '" style="text-decoration:none;color:inherit"><span>' + esc(a.r.name) + '</span><span class="q"></span><span class="c">Weigh ›</span></a>').join('') + '</div><p class="small muted">Ingredient price rises are in <a href="#ingredients">Ingredients → Price watch</a>.</p></details>' : '') +
+      '<div class="card"><h2>Where the money goes</h2><p class="small muted" style="margin-top:0">One batch of each costed recipe, by ingredient group and packaging.</p>' + (Object.keys(byCat).length ? bars(Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ l: k, v, t: rub(v, 0), c: k === 'Packaging' ? 'o' : '' }))) : '<p class="muted">No data.</p>') + '</div>' +
+      '<div class="card"><h2>Product categories</h2>' + (Object.keys(catPerf).length ? '<div class="ilist">' + Object.entries(catPerf).sort((a, b) => b[1].m / b[1].n - a[1].m / a[1].n).map(([k, o]) => '<div class="it"><span>' + esc(k) + ' <span class="small muted">(' + o.n + ')</span></span><span class="q">' + pct(o.m / o.n, 0) + ' margin</span><span class="c">' + rub(o.gp / o.n, 0) + ' profit/item</span></div>').join('') + '</div>' : '<p class="muted">No data.</p>') + '</div>' +
+      '</div></div>';
   }
 };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
