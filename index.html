@@ -128,6 +128,15 @@ html.dark .gear.due::after{border-color:#161915}.narrow{max-width:820px;margin:0
 .rblock b{font-size:17px;line-height:1.3;font-weight:650}
 .rblock span{font-size:14px;color:var(--muted)}
 .rblock:active{transform:scale(.97)}
+.icar{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;scrollbar-width:none;padding:2px 0 14px;overscroll-behavior-x:contain}
+.icar::-webkit-scrollbar{display:none}
+.icar{margin:0 -8px}
+.islide{flex:0 0 100%;padding:0 8px;scroll-snap-align:center;scroll-snap-stop:always}
+.inav{display:flex;align-items:center;gap:10px;margin:10px 0 12px}
+.inav select{flex:1;text-align:center}
+.inav .btn{min-width:56px;font-size:24px;padding:0 14px}
+.inav .btn:disabled{opacity:.35}
+.ibig{min-height:60px;font-size:18px}
 .dlist .sec{margin:18px 0 6px}
 .drow{display:flex;align-items:center;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line,rgba(0,0,0,.08));cursor:pointer}
 .drow input{width:22px;height:22px;min-height:22px;flex:none;accent-color:var(--brand)}
@@ -2039,12 +2048,54 @@ function makeEditor(d, srcId) {
 const IF = { q: '', cat: '' };
 VIEWS.ingredients = {
   render() {
-    return '<div class="top"><div><h1>Ingredients</h1><p>Each time you buy, add a new purchase on the ingredient. Old prices are never overwritten.</p></div><button class="btn pri" data-act="ing-new">Add ingredient</button></div>' + priceWatch() +
-      '<div class="card"><div class="row" style="margin-bottom:12px"><input id="iq" type="search" placeholder="Search" value="' + esc(IF.q) + '" style="max-width:320px"><select id="icat" style="max-width:260px">' + opt('', 'All categories') + ING_CATS.map(c => opt(c, c, IF.cat === c)).join('') + '</select><span class="spacer"></span><span class="small muted" id="icount"></span></div><div id="ilist"></div></div>';
+    return '<div class="row" style="margin-bottom:16px;flex-wrap:nowrap"><button class="btn pri" data-act="ing-new">+ Add ingredient</button></div>' + priceWatch() +
+      '<div class="row" style="margin:16px 0 6px;flex-wrap:nowrap"><input id="iq" type="search" placeholder="Search" value="' + esc(IF.q) + '" style="flex:1"><select id="icat" style="max-width:46%">' + opt('', 'All categories') + ING_CATS.map(c => opt(c, c, IF.cat === c)).join('') + '</select></div>' +
+      '<div id="icards"></div>';
   },
   after() { const pw = $('details.pw'); if (pw) pw.ontoggle = () => { PW.open = pw.open; };
-    const upd = () => { IF.q = $('#iq').value; IF.cat = $('#icat').value; $('#ilist').innerHTML = ingTable(); }; $('#iq').oninput = upd; $('#icat').onchange = upd; upd(); }
+    const box = $('#icards'); let list = [];
+    const filt = () => { const q = IF.q.trim().toLowerCase(); return liveIng().filter(i => (!q || (i.name + ' ' + (i.supplier || '') + ' ' + (i.notes || '')).toLowerCase().includes(q)) && (!IF.cat || i.category === IF.cat)).sort(byName); };
+    const idx = () => Math.max(0, list.findIndex(i => i.id === IF.cur));
+    const chart = () => { const i = list[idx()]; if (!i) return; $$('#icar [data-chart]').forEach(el => { if (el.dataset.chart !== i.id) el.innerHTML = ''; }); const el = $('#icar [data-chart="' + CSS.escape(i.id) + '"]'); if (el && !el.innerHTML) el.innerHTML = priceChart(i, false); };
+    const head = () => { const k = idx(); $('#inav').innerHTML = '<button type="button" class="btn" data-go="-1" aria-label="Previous ingredient"' + (k ? '' : ' disabled') + '>‹</button><select id="ijump" aria-label="Go to ingredient">' + list.map((i, j) => opt(i.id, (j + 1) + ' / ' + list.length + ' · ' + i.name, j === k)).join('') + '</select><button type="button" class="btn" data-go="1" aria-label="Next ingredient"' + (k < list.length - 1 ? '' : ' disabled') + '>›</button>';
+      $('#ijump').onchange = e => go(list.findIndex(i => i.id === e.target.value), true); };
+    const go = (k, smooth) => { k = Math.max(0, Math.min(list.length - 1, k)); IF.cur = list[k] && list[k].id; const car = $('#icar'); if (car) car.scrollTo({ left: k * car.clientWidth, behavior: smooth ? 'smooth' : 'auto' }); head(); chart(); };
+    const draw = () => { list = filt(); if (!list.length) { box.innerHTML = '<div class="card empty">Nothing found.</div>'; return; }
+      if (!list.some(i => i.id === IF.cur)) IF.cur = list[0].id;
+      box.innerHTML = '<div class="inav" id="inav"></div><div class="icar" id="icar">' + list.map(i => '<div class="islide">' + ingCard(i) + '</div>').join('') + '</div><p class="small muted" style="text-align:center;margin:0">Swipe left or right for the next ingredient.</p>';
+      const car = $('#icar'); let t = null;
+      car.onscroll = () => { clearTimeout(t); t = setTimeout(() => { const k = Math.round(car.scrollLeft / car.clientWidth); if (list[k] && list[k].id !== IF.cur) { IF.cur = list[k].id; head(); chart(); } }, 90); };
+      requestAnimationFrame(() => go(idx(), false)); };
+    box.onclick = e => { const g = e.target.closest('[data-go]'); if (g) return go(idx() + +g.dataset.go, true);
+      const pl = e.target.closest('[data-pill]'); if (pl && e.target.closest('[data-chart]')) { chartRange = pl.dataset.pill; const el = e.target.closest('[data-chart]'); el.innerHTML = priceChart(S.ing[el.dataset.chart], false); return; }
+      const b = e.target.closest('[data-ic]'); if (!b) return; const id = b.dataset.id; IF.cur = id; itemDialog(id, null, false, b.dataset.ic === 'buy'); };
+    $('#iq').oninput = e => { IF.q = e.target.value; draw(); }; $('#icat').onchange = e => { IF.cat = e.target.value; draw(); };
+    window.onresize = () => { if (view === 'ingredients') go(idx(), false); };
+    draw(); }
 };
+function ingCard(i) {
+  const c = E.ingredientCost(i), ch = E.priceChange(i), cur = E.purchaseOf(i), used = usage(i.id), H = E.purchases(i).slice().reverse(), L = (i.log || []).slice().reverse();
+  const unit = c.ok ? c.baseUnit : 'g', mul = perMul(unit, false);
+  return '<article class="card icard"><h2 style="margin-bottom:4px">' + esc(i.name) + '</h2><p class="small muted" style="margin:0 0 16px">' + esc(i.category || '') + ' · used in ' + used.length + ' recipe' + (used.length === 1 ? '' : 's') + '</p>' +
+    '<div class="price-hero" style="margin-bottom:14px"><small>Current price ' + perLabel(unit, false) + '</small><div class="big">' + (c.ok ? rub(c.costPerBase * mul) : '—') + '</div><small>' + (cur ? (cur.date ? 'bought ' + fdate(cur.date) : 'no date') + ' · ' + qtyf(num(cur.purchaseQty), cur.purchaseUnit) + ' for ' + rub(num(cur.purchasePrice)) + (cur.supplier ? ' · ' + esc(cur.supplier) : '') : 'no purchase yet') + '</small>' +
+    (ch && isNum(ch.pct) ? '<br><small>' + (ch.pct > 0 ? '▲ up ' : ch.pct < 0 ? '▼ down ' : 'no change ') + (ch.pct ? pct(Math.abs(ch.pct), 1) : '') + ' since the purchase before</small>' : '') + '</div>' +
+    '<div class="row" style="flex-wrap:nowrap;gap:10px;margin-bottom:18px"><button type="button" class="btn pri ibig" data-ic="edit" data-id="' + esc(i.id) + '" style="flex:1.4">Edit ingredient</button><button type="button" class="btn ibig" data-ic="buy" data-id="' + esc(i.id) + '" style="flex:1">+ Purchase</button></div>' +
+    '<div class="sec" style="margin-top:0">Price over time</div><div data-chart="' + esc(i.id) + '"></div>' +
+    '<div class="sec">Purchases (' + H.length + ')</div>' + (H.length ? '<div class="ilist">' + H.map(p => '<div class="it"><span>' + (p.date ? fdate(p.date) : 'no date') + (p === cur ? ' <span class="tag ok">current</span>' : '') + (p.supplier ? '<br><small class="muted">' + esc(p.supplier) + '</small>' : '') + '</span><span class="q">' + qtyf(num(p.purchaseQty), p.purchaseUnit) + '</span><span class="c">' + rub(num(p.purchasePrice)) + '</span></div>').join('') + '</div>' : '<p class="muted small">No purchases yet.</p>') +
+    '<details style="margin-top:14px"><summary class="small"><b>Change log</b> · ' + (L.length ? L.length + ' change' + (L.length === 1 ? '' : 's') : 'no edits yet') + '</summary>' + (L.length ? '<div class="ilist small">' + L.map(x => '<div class="it"><span><b>' + fdate(String(x.at).slice(0, 10)) + '</b> ' + String(x.at).slice(11, 16) + '<br>' + esc(x.text) + '</span></div>').join('') + '</div>' : '<p class="small muted">Every edit from now on is listed here with its date, what changed, from what and to what.</p>') + '</details></article>';
+}
+// What changed between two versions of an ingredient, in plain words, for its change log.
+function ingChanges(a, b) {
+  const L = [], f = v => v === null || v === undefined || v === '' ? 'empty' : String(v), pu = p => (p.date ? fdate(p.date) : 'no date') + ', ' + qtyf(num(p.purchaseQty), p.purchaseUnit) + ' for ' + rub(num(p.purchasePrice)) + (p.supplier ? ', ' + p.supplier : '');
+  if (!a) return ['Created'].concat((b.history || []).map(p => 'Purchase added: ' + pu(p)));
+  [['name', 'Name'], ['nameRu', 'Russian name'], ['category', 'Category'], ['wastagePct', 'Wastage %'], ['gramsPerUnit', 'Weight of 1 piece, g'], ['densityGPerMl', 'Density'], ['notes', 'Notes']].forEach(([k, l]) => { const x = a[k] === undefined ? null : a[k], y = b[k] === undefined ? null : b[k]; if (f(x) !== f(y) && !(x == null && y === '') && !(x === '' && y == null)) L.push(l + ': ' + f(x) + ' → ' + f(y)); });
+  const nk = o => o && o.nutrition && isNum(num(o.nutrition.kcal)) ? o.nutrition.kcal + ' kcal' : 'standard values'; if (nk(a) !== nk(b)) L.push('Nutrition: ' + nk(a) + ' → ' + nk(b));
+  const A = {}, B = {}; (a.history || []).forEach(p => p.id && (A[p.id] = p)); (b.history || []).forEach(p => p.id && (B[p.id] = p));
+  Object.keys(B).forEach(id => { if (!A[id]) L.push('Purchase added: ' + pu(B[id])); else if (pu(A[id]) !== pu(B[id]) || f(A[id].note) !== f(B[id].note)) L.push('Purchase corrected: ' + pu(A[id]) + ' → ' + pu(B[id])); });
+  Object.keys(A).forEach(id => { if (!B[id]) L.push('Purchase removed: ' + pu(A[id])); });
+  const ca = E.ingredientCost(a), cb = E.ingredientCost(b); if (ca.ok && cb.ok && Math.abs(ca.costPerBase - cb.costPerBase) > 1e-9) { const m = perMul(cb.baseUnit, false); L.push('Current price ' + perLabel(cb.baseUnit, false) + ': ' + rub(ca.costPerBase * m) + ' → ' + rub(cb.costPerBase * m)); }
+  return L;
+}
 const PW = { all: false, open: false };
 function priceWatch() {
   const all = live(S.ing).map(i => E.priceImpact(i, S.rec, S.ing)).filter(x => x && x.uses.length && x.purchases > 1);
@@ -2124,14 +2175,14 @@ function priceChart(i, pack) {
   if (tr.enough && isNum(tr.change)) h += '<div class="tiles" style="margin-top:10px">' + ['Change', 'Lowest', 'Highest', 'Now'].map((l, k) => '<div class="tile"><span>' + l + (k ? ' ' + lab : '') + '</span><b>' + [(tr.change > 0 ? '+' : '') + pct(tr.change), rub(tr.min * mul), rub(tr.max * mul), rub(tr.to * mul)][k] + '</b></div>').join('') + '</div>';
   return h + (notes.length ? '<div class="msg warn" style="margin-top:10px"><ul>' + notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></div>' : '');
 }
-function itemDialog(id, afterSave, pack) {
+function itemDialog(id, afterSave, pack, buy) {
   const isNew = !id;
   const i = isNew ? { id: uid(pack ? 'p' : 'i'), kind: pack ? 'packaging' : 'ingredient', name: '', category: pack ? 'Packaging' : 'Dry goods', supplier: '', purchaseQty: null, purchaseUnit: pack ? 'pcs' : 'g', purchasePrice: null, purchaseDate: null, wastagePct: null, gramsPerUnit: null, densityGPerMl: null, notes: '', history: [], deleted: false } : clone(S.ing[id]);
   if (!isNew && !pack && i.kind === 'packaging') pack = true;
   i.history = (i.history || []).map(p => Object.assign({ id: uid('pu') }, p));
   if (!isNew && !i.history.length && isNum(num(i.purchasePrice))) i.history.push({ id: uid('pu'), date: i.purchaseDate || null, purchaseQty: i.purchaseQty, purchaseUnit: i.purchaseUnit, purchasePrice: i.purchasePrice, supplier: i.supplier || '', note: '' });
   const used = isNew ? [] : usage(i.id); const what = pack ? 'Packaging item' : 'Ingredient';
-  let editing = isNew ? {} : null, pending = null;
+  let editing = isNew || buy ? {} : null, pending = null;
   openDlg('<h2>' + (isNew ? 'New ' + what.toLowerCase() : esc(i.name)) + '</h2><form id="itF">' +
     '<div class="row" style="margin-bottom:10px" id="puAddRow"><button type="button" class="btn pri" data-pa="add">+ New purchase</button></div><div id="puEdit"></div>' +
     '<div class="sec" style="margin-top:14px">Current prices</div><div class="fields" id="itCur"></div>' +
@@ -2185,8 +2236,9 @@ function itemDialog(id, afterSave, pack) {
         if (editing && $('#puF') && $$('#puF [data-pf="purchasePrice"]')[0].value.trim() !== '' && !keepPurchase()) return;
         if (!i.history.length) return toast('Add at least one purchase with its price', 1);
         if ([o.gramsPerUnit, o.densityGPerMl].some(v => v !== null && v !== undefined && !(v > 0))) return toast('Piece weight and density must be more than zero', 1);
-        const before = isNew ? null : E.ingredientCost(S.ing[i.id]);
+        const before = isNew ? null : E.ingredientCost(S.ing[i.id]), old = isNew ? null : clone(S.ing[i.id]);
         const n = E.syncCurrent(Object.assign(i, o, { name: o.name.trim(), modified: new Date().toISOString() })); if (isNew) n.created = n.modified;
+        const ch = ingChanges(old, n); if (ch.length) n.log = ((old && old.log) || []).concat(ch.map(text => ({ at: n.modified, text })));
         const after = E.ingredientCost(n), changed = !before || !before.ok || !after.ok || before.costPerBase !== after.costPerBase;
         put('ing', n).then(() => { closeDlg(); toast(isNew ? what + ' added' : changed ? 'Saved; recipes use the new current price' : 'Saved'); afterSave && afterSave(n); }); };
       const del = $('#itDel'); if (del) del.onclick = () => delItem(i, used, what.toLowerCase());
