@@ -1116,12 +1116,13 @@ let saveChain = Promise.resolve(), saveTimer = null, saveWaiters = [];
 // ---------- Owner sign-in and guest (view-only) mode ----------
 // A convenience lock on this device, not real security: the app has no server.
 const OWNER_HASH = 'f5dbe269b59a6f62d9f01f44f3828d49b65183b3b74261cebae67a6aa4470df8';
-let ROLE = (() => { try { return localStorage.getItem('ladno-role') || ''; } catch (e) { return ''; } })();
+// Olga stays signed in on her phone; a guest choice lasts only until the app is closed, so the sign-in screen shows on every fresh open.
+let ROLE = (() => { try { if (localStorage.getItem('ladno-role') === 'guest') localStorage.removeItem('ladno-role'); return localStorage.getItem('ladno-role') === 'owner' ? 'owner' : sessionStorage.getItem('ladno-guest') ? 'guest' : ''; } catch (e) { return ''; } })();
 const canEdit = () => ROLE === 'owner';
 const NEVER = () => new Promise(() => {});
 function viewOnly() { toast('Guest view: nothing can be changed. Sign in as the owner to edit.', 1); return NEVER(); }
 async function sha256(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
-function setRole(r) { ROLE = r; try { localStorage.setItem('ladno-role', r); } catch (e) {} location.reload(); }
+function setRole(r) { ROLE = r; try { if (r === 'owner') { localStorage.setItem('ladno-role', 'owner'); sessionStorage.removeItem('ladno-guest'); } else { localStorage.removeItem('ladno-role'); sessionStorage.setItem('ladno-guest', '1'); } } catch (e) {} location.reload(); }
 const credHash = () => { try { return localStorage.getItem('ladno-cred') || OWNER_HASH; } catch (e) { return OWNER_HASH; } };
 const credUser = () => { try { return localStorage.getItem('ladno-user') || 'Olga'; } catch (e) { return 'Olga'; } };
 function credDialog() {
