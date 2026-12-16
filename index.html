@@ -131,6 +131,11 @@ html.dark .gear.due::after{border-color:#161915}.narrow{max-width:820px;margin:0
 #gate{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px 18px calc(24px + env(safe-area-inset-bottom));background:var(--bg);background-image:radial-gradient(90% 50% at 15% 0%,rgba(183,165,138,.28),transparent 60%),radial-gradient(80% 50% at 100% 30%,rgba(69,85,65,.10),transparent 60%);overflow:auto}
 .gatebox{width:100%;max-width:420px;background:var(--glass2);border:1px solid var(--glassedge);border-radius:28px;padding:30px 24px;box-shadow:var(--shadow)}
 .gateor{display:flex;align-items:center;gap:12px;margin:18px 0;color:var(--muted);font-size:15px}.gateor::before,.gateor::after{content:"";flex:1;height:1px;background:var(--line2)}
+.guest main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
+#cta{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(94px + env(safe-area-inset-bottom));z-index:36;display:flex;align-items:center;gap:10px;padding:0 22px;min-height:54px;border-radius:999px;background:#25D366;color:#fff;font-weight:700;font-size:17px;text-decoration:none;white-space:nowrap;box-shadow:0 10px 30px rgba(37,211,102,.35),0 2px 6px rgba(0,0,0,.15)}
+#cta svg{width:26px;height:26px}
+#cta:active{transform:translateX(-50%) scale(.97)}
+.guest .toast{bottom:calc(160px + env(safe-area-inset-bottom))}
 .gpill{border:1px solid rgba(182,111,82,.45);background:rgba(182,111,82,.10);color:var(--terracotta);border-radius:999px;padding:8px 14px;font-weight:650;font-size:14px;white-space:nowrap;min-height:40px}
 .icar{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;scrollbar-width:none;padding:2px 0 14px;overscroll-behavior-x:contain}
 .icar::-webkit-scrollbar{display:none}
@@ -420,6 +425,12 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
    * Source: USDA FoodData Central (SR Legacy); Russian standard tables for tvorog, kefir and mayonnaise.
    * Seasoning blends, bones and decorations are rough averages. All results are estimates. */
   var NUTRI_REF = [
+    ['cream cheese', 342, 6, 34, 4], ['sour cream', 198, 2.4, 19, 4.6], ['parmesan', 431, 38, 29, 4], ['mozzarella', 280, 28, 17, 3], ['cheddar', 403, 25, 33, 1.3],
+    ['blueberr', 57, 0.7, 0.3, 14.5], ['green apple|apples', 52, 0.3, 0.2, 13.8], ['potato', 77, 2, 0.1, 17], ['celery', 16, 0.7, 0.2, 3], ['basil|oregano|dried herb', 23, 3.2, 0.6, 2.7],
+    ['lettuce|romaine', 17, 1.2, 0.3, 3.3], ['lemon', 29, 1.1, 0.3, 9.3], ['yeast', 325, 40, 7.6, 41], ['honey', 304, 0.3, 0, 82], ['rolled oat|oat flake', 389, 16.9, 6.9, 66],
+    ['sea salt|table salt', 0, 0, 0, 0], ['black pepper', 251, 10, 3.3, 64], ['egg noodle|noodle', 138, 4.5, 2.1, 25], ['green peas|frozen peas', 81, 5.4, 0.4, 14.5], ['stock|broth', 5, 0.5, 0.2, 0.4],
+    ['cornstarch|corn starch', 381, 0.3, 0.1, 91], ['biscuit|cracker', 480, 7, 20, 70], ['crouton|breadcrumb', 407, 12, 6, 74], ['spaghetti|macaroni', 371, 13, 1.5, 75], ['passata', 24, 1.3, 0.2, 4.5],
+    ['icing sugar|powdered sugar', 389, 0, 0, 100], ['brown sugar', 380, 0.1, 0, 98], ['raisin', 299, 3.1, 0.5, 79.2],
     ['mushroom', 22, 3.1, 0.3, 3.3], ['chicken breast', 120, 22.5, 2.6, 0], ['garlic', 149, 6.4, 0.5, 33.1], ['fermented milk|kefir', 53, 2.9, 2.5, 4.0],
     ['milk', 61, 3.2, 3.3, 4.8], ['butter', 717, 0.9, 81.1, 0.1], ['onion', 40, 1.1, 0.1, 9.3], ['oil', 884, 0, 100, 0],
     ['seasoning|spice mix', 250, 10, 5, 45, 'rough'], ['cottage cheese|tvorog', 121, 17.2, 5, 1.8], ['egg', 143, 12.6, 9.5, 0.7],
@@ -1110,25 +1121,40 @@ const canEdit = () => ROLE === 'owner';
 const NEVER = () => new Promise(() => {});
 function viewOnly() { toast('Guest view: nothing can be changed. Sign in as the owner to edit.', 1); return NEVER(); }
 async function sha256(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
-function setRole(r) { ROLE = r; try { localStorage.setItem('ladno-role', r); } catch (e) {} document.documentElement.classList.toggle('guest', r === 'guest'); roleBadge(); const g = $('#gate'); if (g) g.remove(); render(); }
-function roleBadge() { const el = $('#roleBox'); if (el) el.innerHTML = ROLE === 'guest' ? '<button type="button" class="gpill" id="rolePill">Guest · view only</button>' : ''; const p = $('#rolePill'); if (p) p.onclick = () => showGate(); }
+function setRole(r) { ROLE = r; try { localStorage.setItem('ladno-role', r); } catch (e) {} location.reload(); }
+const credHash = () => { try { return localStorage.getItem('ladno-cred') || OWNER_HASH; } catch (e) { return OWNER_HASH; } };
+const credUser = () => { try { return localStorage.getItem('ladno-user') || 'Olga'; } catch (e) { return 'Olga'; } };
+function credDialog() {
+  openDlg('<h2>User name and passcode</h2><p class="small muted" style="margin-top:0">This changes how you sign in on this phone. Keep the new passcode somewhere safe.</p><form id="crF"><div class="fields">' + fld('Current passcode *', 'name="cur" type="password" inputmode="numeric" autocomplete="current-password" required') + fld('New user name *', 'name="u" autocapitalize="off" autocomplete="username" required value="' + esc(credUser()) + '"') + fld('New passcode *', 'name="p1" type="password" autocomplete="new-password" required', 'at least 6 characters') + fld('New passcode again *', 'name="p2" type="password" autocomplete="new-password" required') + '</div>' +
+    '<div class="row dlgact" style="margin-top:18px;justify-content:flex-end"><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Save</button></div></form>', () => {
+      $('#crF').onsubmit = async e => { e.preventDefault(); const f = e.target, u = f.u.value.trim(), p1 = f.p1.value.trim();
+        if ((await sha256('ladno|' + credUser().toLowerCase() + '|' + f.cur.value.trim())) !== credHash()) return toast('The current passcode is not right', 1);
+        if (!u) return toast('Enter a user name', 1); if (p1.length < 6) return toast('The new passcode needs at least 6 characters', 1); if (p1 !== f.p2.value.trim()) return toast('The two new passcodes are different', 1);
+        try { localStorage.setItem('ladno-cred', await sha256('ladno|' + u.toLowerCase() + '|' + p1)); localStorage.setItem('ladno-user', u); } catch (x) { return toast('Could not save on this phone', 1); }
+        closeDlg(); toast('Saved. Use the new user name and passcode next time.'); render(); }; });
+}
+function roleBadge() { const el = $('#roleBox'); if (el) el.innerHTML = ROLE === 'guest' ? '<button type="button" class="gpill" id="rolePill">Demo · view only</button>' : '';
+  if (ROLE === 'guest' && !$('#cta')) { const a = document.createElement('a'); a.id = 'cta'; a.target = '_blank'; a.rel = 'noopener'; a.href = 'https://wa.me/17787715550?text=' + encodeURIComponent('Hi! I have seen your app and am interested in developing my own for my business.');
+    a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.4-.3z"/></svg><span>Want an app like this?</span>';
+    document.body.appendChild(a); } const p = $('#rolePill'); if (p) p.onclick = () => showGate(); }
 function showGate() {
   if ($('#gate')) return; const d = document.createElement('div'); d.id = 'gate';
   d.innerHTML = '<div class="gatebox"><img src="logo.png" alt="LADNO" style="width:120px;height:120px;border-radius:50%;box-shadow:0 6px 24px rgba(41,45,39,.18);display:block;margin:0 auto 18px">' +
     '<h1 style="text-align:center;font-size:28px">Welcome</h1><p class="muted" style="text-align:center;margin:0 0 22px">Sign in to manage LADNO, or look around as a guest.</p>' +
     '<form id="gateF"><label class="f"><span>User name</span><input name="u" autocomplete="username" autocapitalize="off" required></label><label class="f" style="margin-top:12px"><span>Passcode</span><input name="p" type="password" inputmode="numeric" autocomplete="current-password" required></label>' +
     '<p id="gateErr" class="small" style="color:var(--terracotta);min-height:1.4em;margin:8px 0"></p><button class="btn pri" style="width:100%;min-height:58px">Sign in</button></form>' +
-    '<div class="gateor"><span>or</span></div><button type="button" class="btn" id="gateGuest" style="width:100%;min-height:58px">Continue as guest</button><p class="small muted" style="text-align:center;margin:12px 0 0">Guests can see everything but cannot change anything.</p>' +
+    '<div class="gateor"><span>or</span></div><button type="button" class="btn" id="gateGuest" style="width:100%;min-height:58px">Explore the demo</button><p class="small muted" style="text-align:center;margin:12px 0 0">See the whole app with sample data. Nothing can be changed.</p>' +
     (ROLE ? '<button type="button" class="link" id="gateBack" style="display:block;margin:14px auto 0">Cancel</button>' : '') + '</div>';
   document.body.appendChild(d);
   $('#gateF').onsubmit = async e => { e.preventDefault(); const f = e.target, u = f.u.value.trim().toLowerCase(), p = f.p.value.trim();
-    let ok = false; try { ok = (await sha256('ladno|' + u + '|' + p)) === OWNER_HASH; } catch (x) { $('#gateErr').textContent = 'Sign-in needs the app opened from its https link.'; return; }
+    let ok = false; try { ok = (await sha256('ladno|' + u + '|' + p)) === credHash(); } catch (x) { $('#gateErr').textContent = 'Sign-in needs the app opened from its https link.'; return; }
     if (!ok) { $('#gateErr').textContent = 'User name or passcode is not right.'; f.p.value = ''; f.p.focus(); return; }
-    setRole('owner'); toast('Signed in. You can edit everything.'); };
-  $('#gateGuest').onclick = () => { setRole('guest'); toast('Guest view: look around freely'); };
+    setRole('owner'); };
+  $('#gateGuest').onclick = () => setRole('guest');
   const bk = $('#gateBack'); if (bk) bk.onclick = () => d.remove();
 }
 function persist() {
+  if (S.mode === 'demo') return Promise.resolve();
   return new Promise((ok, no) => {
     saveWaiters.push({ ok, no }); clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
@@ -1143,11 +1169,15 @@ function put(key, obj) { if (!canEdit()) return viewOnly(); obj = clone(obj); S[
 function hardDelete(key, id) { if (!canEdit()) return viewOnly(); delete S[key][id]; schedule(); return persist(); }
 function putSettings(o) { if (!canEdit()) return viewOnly(); S.settings = Object.assign({}, S.settings, o); schedule(); return persist(); }
 async function initStore() {
+  if (!ROLE) { $('#main').innerHTML = ''; showGate(); return; }
+  if (ROLE === 'guest') { let o = null; try { const r = await fetch('demo.json', { cache: 'no-cache' }); o = await r.json(); } catch (e) {}
+    const m = a => { const x = {}; (a || []).forEach(v => x[v.id] = v); return x; };
+    if (o) { S.ing = m(o.ingredients); S.rec = m(o.recipes); S.sales = m(o.sales); S.orders = m(o.orders); S.customers = m(o.customers); S.settings = Object.assign(clone(DEFAULTS), o.settings || {}); }
+    S.mode = 'demo'; document.documentElement.classList.add('guest'); roleBadge(); render(); return; }
   try { idb = await idbOpen(); applySnapshot(await idbReq('readonly', st => st.get(IDB.key))); S.mode = 'idb'; }
   catch (e) { try { applySnapshot(JSON.parse(localStorage.getItem(LS) || '{}')); S.mode = 'local'; } catch (x) { S.mode = 'local'; S.err = 'storage unavailable'; } }
   try { if (navigator.storage && navigator.storage.persist) S.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist()); } catch (e) { S.persisted = null; }
-  if (!Object.keys(S.ing).length && !Object.keys(S.rec).length && !Object.keys(S.sales).length && !S.settings.seededAt) await loadSeed(false);
-  else if (!S.settings.englishNames) await migrateEnglish();
+  if (!S.settings.englishNames && Object.keys(S.rec).length) await migrateEnglish();
   if (!S.settings.purchasesV2 || Object.values(S.ing).some(i => !i.deleted && (i.group || E.nameHasPrice(i.name)))) await migratePurchases();
   if (!S.settings.wholeV1) await migrateWhole();
   await renameSyrniki();
@@ -2454,13 +2484,12 @@ VIEWS.settings = {
     const st = S.settings, r = st.rounding || {};
     const trash = [].concat(Object.values(S.ing).filter(x => x.deleted).map(x => ['ing', x, x.kind === 'packaging' ? 'Packaging' : 'Ingredient']), Object.values(S.rec).filter(x => x.deleted).map(x => ['rec', x, 'Recipe']), Object.values(S.sales).filter(x => x.deleted).map(x => ['sales', x, 'Sale']));
     return '<div class="top"><div><h1>Settings & backup</h1><p>Defaults, Excel export, backups, the bin and a calculation self-test.</p></div></div><div class="grid g2">' +
-      '<div class="card" style="margin-bottom:16px;grid-column:1/-1"><h2>Account</h2><p style="margin-top:0">' + (canEdit() ? 'Signed in as <b>Olga</b>, the owner: you can change everything.' : 'You are a <b>guest</b>: you can look at everything but not change it.') + '</p><button type="button" class="btn' + (canEdit() ? '' : ' pri') + '" id="roleBtn">' + (canEdit() ? 'Sign out' : 'Sign in as the owner') + '</button></div>' +
+      '<div class="card" style="margin-bottom:16px;grid-column:1/-1"><h2>Account</h2><p style="margin-top:0">' + (canEdit() ? 'Signed in as <b>' + esc(credUser()) + '</b>, the owner: you can change everything.' : 'This is the <b>demo</b> with sample data. Nothing can be changed.') + '</p><div class="row">' + (canEdit() ? '<button type="button" class="btn" id="credBtn">Change user name or passcode</button>' : '') + '<button type="button" class="btn' + (canEdit() ? '' : ' pri') + '" id="roleBtn">' + (canEdit() ? 'Sign out' : 'Sign in as the owner') + '</button></div></div>' +
       '<div class="card" style="margin-bottom:16px;grid-column:1/-1"><h2>Appearance</h2><div class="dlist" role="radiogroup" aria-label="Appearance">' + [['auto', 'Automatic', 'follows your phone\'s setting'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']].map(([v, t, sub]) => '<label class="drow"><input type="radio" name="theme" value="' + v + '"' + (window.__theme() === v ? ' checked' : '') + '><span class="dname"><b>' + t + '</b><small>' + sub + '</small></span></label>').join('') + '</div></div>' +
       (() => { const d = daysSinceBackup(), due = backupDue(); return '<div class="card" style="margin-bottom:16px;grid-column:1/-1' + (due ? ';border-color:rgba(182,111,82,.55)' : '') + '"><h2>Weekly backup</h2><p style="margin-top:0">' + (d === null ? 'You have not made a backup on this phone yet.' : 'Last backup: ' + (d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago') + '.') + ' ' + (due ? '<b>Time for this week\'s backup.</b> ' : '') + 'Your data lives only on this phone, so keep a copy once a week: save the file to Files or send it to yourself.</p><button class="btn pri" data-act="backup">Back up now</button></div>'; })() +
       '<div class="card" style="margin-bottom:16px"><h2>Receipts</h2><label class="f"><span>Contact number on receipts</span><input id="bizPhone" value="' + esc(S.settings.businessPhone || PHONE_DEFAULT) + '"></label><p class="small muted">Next receipt number: LADNO-' + String(S.settings.nextReceipt || 1).padStart(4, '0') + '</p></div>' +
       '<div class="card"><h2>Where your data is</h2><p class="small" id="store"></p><p>Everything is stored <b>only on this device</b>, inside this app\'s storage in the browser. Nothing is uploaded: there is no account and no cloud copy. Another phone or tablet will not see this data unless you move a backup file to it.</p><p class="small muted">' + (S.mode === 'idb' ? 'Storage: IndexedDB.' : 'Storage: localStorage.') + (S.persisted ? ' The browser has granted persistent storage.' : ' Persistent storage was not granted, so the browser may clear it if the device runs low on space.') + (S.savedAt ? ' Last saved ' + esc(new Date(S.savedAt).toLocaleString('en-GB')) + '.' : '') + '</p><p class="msg warn">Uninstalling the app or clearing the browser\'s site data deletes it. Download a backup every week and keep it somewhere safe.</p>' +
       '<div class="row"><button class="btn pri" data-act="backup">Download backup</button><label class="btn">Restore backup<input type="file" accept=".json,application/json" data-restore hidden></label></div></div>' +
-      '<div class="card"><h2>Original recipes</h2><p class="small muted">The app starts with the 16 recipes from your original Google Sheet, corrected. If you delete some by mistake, this adds back whatever is missing. It never changes recipes or prices you have edited.</p><button class="btn" data-act="seed">Restore originals</button></div>' +
       '<div class="card"><h2>Excel export for printing</h2><p>One workbook with a summary, pricing strategies at 30–75 % margin, a costing sheet for every recipe (ingredients, packaging, other costs, prices), ingredients, packaging, the sales log and monthly totals.</p><button class="btn pri" data-act="xlsx">Export to Excel</button></div>' +
       '<div class="card"><h2>Defaults for new recipes</h2><form id="setF"><div class="fields">' + fld('Target gross margin, %', 'name="defaultMargin" inputmode="decimal" value="' + esc(pctOut(st.defaultMargin)) + '"') +
       '<label class="f"><span>Price rounding</span><select name="round">' + [['none', 'No rounding'], ['1', 'To ₽1'], ['5', 'To ₽5'], ['10', 'To ₽10'], ['50', 'To ₽50'], ['100', 'To ₽100']].map(([v, l]) => opt(v, l, (r.mode === 'none' ? 'none' : String(r.step)) === v)).join('') + '</select></label>' +
@@ -2472,7 +2501,8 @@ VIEWS.settings = {
       '<div class="card"><h2>Erase this device</h2><p class="small muted">Deletes every ingredient, packaging item, recipe, sale and setting from this device. Download a backup first.</p><button class="btn warn" data-act="wipe">Erase all</button></div></div>';
   },
   after() {
-    $('#roleBtn').onclick = () => { if (canEdit()) { ROLE = ''; try { localStorage.removeItem('ladno-role'); } catch (e) {} showGate(); } else showGate(); };
+    $('#roleBtn').onclick = () => { if (canEdit()) { try { localStorage.removeItem('ladno-role'); } catch (e) {} location.reload(); } else showGate(); };
+    const cb = $('#credBtn'); if (cb) cb.onclick = credDialog;
     $$('input[name=theme]').forEach(r => r.onchange = () => { window.__applyTheme(r.value); toast('Appearance: ' + r.closest('label').querySelector('b').textContent); });
     $('#setF').onsubmit = e => { e.preventDefault(); const o = Object.fromEntries(new FormData(e.target)); const m = pctIn(o.defaultMargin), t = pctIn(o.tolerance), rv = pctIn(o.reviewMargin);
       if (!(isNum(m) && m >= 0 && m < 1)) return toast('The default margin must be 0 to 99.9 %', 1); if (!(isNum(t) && t >= 0)) return toast('Tolerance must be 0 or more', 1); if (!(isNum(rv) && rv >= 0 && rv < 1)) return toast('The flag margin must be 0 to 99.9 %', 1);

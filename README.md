@@ -7,11 +7,10 @@ Installable offline app for recipe costing, packaging, pricing and sales.
 - On Android (Chrome): open the link and tap **Install app** (or menu → Install app).
 - On iPhone/iPad (Safari): open the link, tap **Share → Add to Home Screen**.
 
-The app comes with ЛАДНО's 16 original recipes (`seed.json`, from the "Домашняя Еда" sheet,
-corrected), loaded automatically the first time it opens on a device. They never overwrite
-anything already on the device. Everything you enter or change (ingredients, packaging,
-recipes, sales) is stored only on your own phone or tablet, in the browser's on-device
-storage. Nothing you enter is sent to a server or the cloud.
+The public link opens on a sign-in screen. The owner signs in to manage her own data, which is
+stored only on her own phone or tablet (browser on-device storage) and never sent to a server.
+Visitors can tap **Explore the demo** to see the app with made-up sample data (`demo.json`,
+20 Western recipes); the demo is view-only.
 Use **Settings & backup → Download backup** regularly, and **Export to Excel** to print.
 
 Files: `index.html` (the whole app, with its calculation engine and self-tests),
