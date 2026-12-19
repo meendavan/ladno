@@ -1875,8 +1875,8 @@ function newOrder() { return { id: uid('o'), date: today(), customer: '', lines:
 function loadDraft() { if (ORD) return ORD; try { ORD = JSON.parse(localStorage.getItem(ODRAFT) || 'null'); } catch (e) { ORD = null; } if (!ORD || !Array.isArray(ORD.lines)) ORD = newOrder(); return ORD; }
 function saveDraft() { try { localStorage.setItem(ODRAFT, JSON.stringify(ORD)); } catch (e) {} }
 // Cost and suggested price of one item of a recipe at a given weight
-function itemQuote(r, w) {
-  const a = analyze(r), c = a.c;
+function itemQuote(r, w, asOf) {
+  const a = analyze(r, asOf ? { asOf } : null), c = a.c;
   if (!c.ok || !isNum(c.costPerGram) || !(w > 0)) return { ok: false, c, a, msg: c.ok ? 'Enter a weight' : (c.errors[0] ? c.errors[0].msg : 'Costing incomplete') };
   const pack = isNum(c.packagingPerItem) ? c.packagingPerItem : 0, cost = c.costPerGram * w + pack;
   const m = isNum(a.pr.targetMargin) ? a.pr.targetMargin : S.settings.defaultMargin;
@@ -1884,15 +1884,18 @@ function itemQuote(r, w) {
   return { ok: p.ok, c, a, cost, pack, product: c.costPerGram * w, price: p.ok ? E.roundPrice(p.price, rule) : null, margin: m };
 }
 function defaultWeight(r) { const c = analyze(r).c; return r.soldWhole ? (c.finishedWeightG || c.portionWeightG) : (c.portionWeightG || 500); }
-function lineFigures(l) {
+// A past sale: the order date is before today. Its costs use the ingredient prices of that date, it gets no receipt number.
+const isPastOrder = o => !!(o && o.date && o.date < today());
+const ordNo = o => o.no || 'Past sale';
+function lineFigures(l, asOf) {
   const r = S.rec[l.recipeId]; if (!r) return { ok: false, msg: 'Recipe deleted' };
-  const q = itemQuote(r, num(l.weightG)); const qty = num(l.qty) > 0 ? num(l.qty) : 0;
+  const q = itemQuote(r, num(l.weightG), asOf); const qty = num(l.qty) > 0 ? num(l.qty) : 0;
   const unit = l.priceEdited && isNum(num(l.unitPrice)) ? num(l.unitPrice) : q.price;
   const total = isNum(unit) ? unit * qty : null, cost = q.ok ? q.cost * qty : null;
   return { ok: q.ok && isNum(unit), q, r, qty, unit, total, cost, profit: isNum(total) && isNum(cost) ? total - cost : null, margin: isNum(total) && total > 0 && isNum(cost) ? (total - cost) / total : null };
 }
 function orderTotals(o) {
-  const F = o.lines.map(lineFigures), ok = F.every(f => f.ok);
+  const asOf = isPastOrder(o) ? o.date : null, F = o.lines.map(l => lineFigures(l, asOf)), ok = F.every(f => f.ok);
   const sum = k => F.reduce((s, f) => s + (isNum(f[k]) ? f[k] : 0), 0);
   const subtotal = sum('total'), cost = sum('cost'), discountPct = Math.min(100, Math.max(0, num(o.discountPct) || 0));
   const discount = Math.round(subtotal * discountPct) / 100, total = subtotal - discount;
@@ -2005,6 +2008,12 @@ function custSuggestion(c, dateStr) { if (!c) return null; const L = discounts()
   if (birthdaySoon(c, dateStr)) { const d = L.find(x => x.id === 'd-birthday') || L.find(x => /birth/i.test(x.name)); if (d) return { d, why: 'birthday on ' + fdate(c.birthday.replace(/^\d{4}/, '2000')).replace(/ 2000$/, '') }; }
   if (c.valued) { const d = L.find(x => x.id === 'd-valued') || L.find(x => /valued|regular/i.test(x.name)); if (d) return { d, why: 'valued customer' }; }
   return null; }
+// Start a past order for this customer on the Order tab (date: yesterday, change it to the real date).
+function pastOrderFor(id) {
+  const c = (S.customers || {})[id]; if (!c) return;
+  const go = () => { const y = new Date(); y.setDate(y.getDate() - 1); ORD = Object.assign(newOrder(), { customer: c.name, customerId: c.id, date: ymd(y) }); saveDraft(); location.hash = '#order'; toast('Pick the date and the items, then tap Save past sale'); };
+  const d = loadDraft(); if (d.lines.length) return confirmDlg('Start a past order?', 'The order you are working on now is cleared.', 'Start', go); go();
+}
 function repeatOrder(id) {
   const o = (S.orders || {})[id]; if (!o) return;
   const go = () => { ORD = Object.assign(newOrder(), { customer: o.customer || '', customerId: o.customerId || null, showIngredients: !!o.showIngredients, showNutrition: !!o.showNutrition,
@@ -2030,13 +2039,14 @@ VIEWS.customer = {
     const c = (S.customers || {})[id]; if (!c) return '<div class="narrow"><a class="back" href="#customers">‹ Customers</a><div class="card empty">Customer not found.</div></div>';
     const L = custOrders(id), s = custStats(id);
     return '<div class="narrow"><a class="back" href="#customers">‹ Customers</a><div class="top"><div><h1>' + esc(c.name) + (c.valued ? ' ★' : '') + '</h1><p>' + [c.phone ? esc(c.phone) : '', c.birthday ? 'birthday ' + fdate(c.birthday.replace(/^\d{4}/, '2000')).replace(/ 2000$/, '') : '', c.valued ? 'valued customer' : ''].filter(Boolean).join(' · ') + '</p></div><button type="button" class="btn" data-cu="edit">Edit</button></div>' +
+      '<div class="row" style="margin-bottom:16px;flex-wrap:nowrap"><button type="button" class="btn pri" data-cu="past" style="flex:1">+ Add a past order</button></div>' +
       '<div class="tiles" style="margin-bottom:18px">' + ctile('Orders', String(s.n)) + ctile('Spent in total', rub(s.spent, 0)) + ctile('Last order', s.last ? fdate(s.last.date) : '—') + '</div>' +
       (c.notes ? '<div class="card" style="margin-bottom:16px"><p style="margin:0">' + esc(c.notes) + '</p></div>' : '') +
-      '<div class="sec">Past orders</div>' + (L.length ? L.map(o => '<div class="card" style="margin-bottom:12px;padding:18px"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>' + fdate(o.date) + '</b><b>' + rub(o.total, 0) + '</b></div>' +
+      '<div class="sec">Past orders</div>' + (L.length ? L.map(o => '<div class="card" style="margin-bottom:12px;padding:18px"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>' + fdate(o.date) + (o.no ? '' : ' <span class="small muted" style="font-weight:500">· past sale</span>') + '</b><b>' + rub(o.total, 0) + '</b></div>' +
         '<p class="small muted" style="margin:6px 0 12px">' + o.lines.map(l => esc(l.name) + ' ×' + numOut(num(l.qty))).join(', ') + (num(o.discount) ? ' · ' + numOut(num(o.discountPct)) + ' % off' + (o.discountName ? ' (' + esc(o.discountName) + ')' : '') : '') + '</p>' +
         '<div class="row" style="flex-wrap:nowrap"><button type="button" class="btn pri" data-rep="' + esc(o.id) + '" style="flex:1">Repeat this order</button><a class="btn" href="#receipt-' + esc(o.id) + '">Receipt</a></div></div>').join('') : '<div class="card empty">No orders yet.</div>') + '</div>';
   },
-  after(id) { $('#main').onclick = e => { const r = e.target.closest('[data-rep]'); if (r) return repeatOrder(r.dataset.rep); if (e.target.closest('[data-cu=edit]')) customerDialog(id); }; }
+  after(id) { $('#main').onclick = e => { const r = e.target.closest('[data-rep]'); if (r) return repeatOrder(r.dataset.rep); if (e.target.closest('[data-cu=edit]')) customerDialog(id); if (e.target.closest('[data-cu=past]')) pastOrderFor(id); }; }
 };
 function customerDialog(id, after) {
   const isNew = !id, c = isNew ? { id: uid('c'), name: '', phone: '', birthday: '', valued: false, notes: '', deleted: false } : clone(S.customers[id]);
@@ -2078,7 +2088,7 @@ VIEWS.shopping = {
     const chk = (k, on, title, sub) => '<label class="drow"><input type="checkbox" data-sh="' + esc(k) + '"' + (on ? ' checked' : '') + '><span class="dname"><b>' + title + '</b><small>' + sub + '</small></span></label>';
     return '<div class="narrow"><div class="card" style="margin-bottom:16px"><h2>Which orders?</h2><p class="small muted" style="margin-top:0">Tick the orders you are cooking for. The list adds up everything they need.</p><div class="dlist">' +
       (draft.lines.length ? chk('draft', SHOP.draft, 'Current order (receipt not created yet)', esc(draft.customer || 'no name') + ' · ' + draft.lines.length + ' item' + (draft.lines.length === 1 ? '' : 's')) : '') +
-      (L.length ? L.map(o => chk(o.id, !!SHOP[o.id], esc(o.no) + ' · ' + fdate(o.date), esc(o.customer || 'no name') + ' · ' + o.lines.map(l => esc(l.name) + ' ×' + numOut(num(l.qty))).join(', '))).join('') : (draft.lines.length ? '' : '<p class="muted">No orders in the last 14 days. Add items on the Order tab first.</p>')) + '</div></div>' +
+      (L.length ? L.map(o => chk(o.id, !!SHOP[o.id], esc(ordNo(o)) + ' · ' + fdate(o.date), esc(o.customer || 'no name') + ' · ' + o.lines.map(l => esc(l.name) + ' ×' + numOut(num(l.qty))).join(', '))).join('') : (draft.lines.length ? '' : '<p class="muted">No orders in the last 14 days. Add items on the Order tab first.</p>')) + '</div></div>' +
       (pick.length ? '<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 style="margin:0">To buy</h2><button type="button" class="btn sm" data-sh-share>Share list</button></div>' +
         '<div class="ilist" style="margin-top:12px">' + N.need.map(n => { const i = S.ing[n.id]; const p = i ? E.purchaseOf(i) : null; return '<div class="it"><span><b>' + esc(n.name) + '</b>' + (p && p.supplier ? '<br><small class="muted">' + esc(p.supplier) + '</small>' : '') + '</span><span class="q">' + fmtQty(n.qty, n.unit) + '</span><span class="c">' + (n.ok ? rub(n.cost, 0) : '—') + '</span></div>'; }).join('') + '</div>' +
         (N.pack.length ? '<div class="sec">Packaging</div><div class="ilist">' + N.pack.map(n => '<div class="it"><span>' + esc(n.name) + '</span><span class="q">' + numOut(Math.ceil(n.qty)) + ' pcs</span><span class="c">' + rub(n.cost, 0) + '</span></div>').join('') + '</div>' : '') +
@@ -2125,7 +2135,7 @@ VIEWS.order = {
       $('#oList').innerHTML = L.length ? '<div class="rblocks">' + L.map(r => { const q = itemQuote(r, defaultWeight(r)); return '<button type="button" class="rblock" data-add="' + esc(r.id) + '" aria-pressed="' + !!n[r.id] + '"' + (n[r.id] ? ' aria-checked="true"' : '') + '><b>' + esc(r.name) + '</b><span>' + (r.soldWhole ? 'whole' : g(defaultWeight(r))) + (q.ok ? ' · ' + rub(q.price, 0) : '') + (n[r.id] ? ' · in order ×' + n[r.id] : '') + '</span></button>'; }).join('') + '</div>' : '<p class="muted">No recipes found.</p>'; };
     const lines = () => {
       if (!o.lines.length) { $('#oLines').innerHTML = '<div class="card empty" style="margin-bottom:18px">Tap a recipe above to add it to the order.</div>'; return; }
-      $('#oLines').innerHTML = '<div class="sec">Order</div><div class="rlist" style="margin-bottom:18px">' + o.lines.map((l, k) => { const f = lineFigures(l), r = f.r;
+      $('#oLines').innerHTML = '<div class="sec">Order</div><div class="rlist" style="margin-bottom:18px">' + o.lines.map((l, k) => { const f = lineFigures(l, isPastOrder(o) ? o.date : null), r = f.r;
         const det = f.q && f.q.ok ? (() => { const c = f.q.c, sc = num(l.weightG) / (c.finishedWeightG || 1);
           return '<div class="ilist small">' + c.lines.map(x => '<div class="it"><span>' + esc(x.kind === 'recipe' ? ((S.rec[x.refId] || {}).name || x.name) : ((S.ing[x.refId] || {}).name || x.name)) + '</span><span class="q">' + (x.weightG ? g(x.weightG * sc) : '') + '</span><span class="c">' + (x.ok ? rub(x.cost * sc) : '—') + '</span></div>').join('') +
             c.packLines.map(p => '<div class="it"><span>' + esc(p.name) + '</span><span class="q">' + numOut(p.units) + ' per item</span><span class="c">' + (p.ok ? rub(p.perItem) : '—') + '</span></div>').join('') +
@@ -2169,12 +2179,18 @@ VIEWS.order = {
       $('#oTot').innerHTML = o.lines.length ? '<div class="price-hero" id="oHero" style="margin-bottom:14px">' + hero(T) + '</div>' +
         discCard() + '<div class="card" id="oProfit" style="margin-bottom:14px">' + profitCard(T) + '</div>' +
         (T.ok ? '' : msgs(['Some lines have no price: enter a price or complete the recipe costs.'], 'warn')) +
-        '<div class="card"><label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="oIng"' + (o.showIngredients ? ' checked' : '') + ' style="width:22px;min-height:22px"> Show ingredients on the receipt</label>' +
+        (isPastOrder(o) ? pastCard() : '<div class="card"><label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="oIng"' + (o.showIngredients ? ' checked' : '') + ' style="width:22px;min-height:22px"> Show ingredients on the receipt</label>' +
         '<label class="row" style="flex-wrap:nowrap;margin-top:10px"><input type="checkbox" id="oNut"' + (o.showNutrition ? ' checked' : '') + ' style="width:22px;min-height:22px"> Show nutritional value on the receipt</label>' +
         '<p class="small muted" style="margin:12px 0 0">Creating the receipt adds every item to the sales log automatically.</p>' +
-        '<div class="row" style="margin-top:16px;flex-wrap:nowrap"><button type="button" class="btn" data-ol="clear">Clear</button><button type="button" class="btn pri" data-ol="done" style="flex:1">Create receipt</button></div></div>' : ''; };
+        '<div class="row" style="margin-top:16px;flex-wrap:nowrap"><button type="button" class="btn" data-ol="clear">Clear</button><button type="button" class="btn pri" data-ol="done" style="flex:1">Create receipt</button></div></div>') : ''; };
+    // Past sale: saved to the customer's orders and (unless it is already there) to the sales log. No receipt number is used.
+    const pastCard = () => { const same = live(S.sales).filter(s => s.date === o.date && !s.orderId);
+      return '<div class="card"><h2>Past sale</h2><p class="small muted" style="margin-top:0">The date is before today, so this is saved as a past sale for your records. Costs use your ingredient prices of ' + fdate(o.date) + '. Type the price each item was actually sold for.</p>' +
+        '<label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="oToSales"' + (o.toSales !== false ? ' checked' : '') + ' style="width:22px;min-height:22px"> Add to the sales log</label>' +
+        (same.length ? '<p class="msg warn" style="margin:10px 0 0">The sales log already has ' + same.length + ' sale' + (same.length === 1 ? '' : 's') + ' on ' + fdate(o.date) + ': ' + same.map(s => esc(s.productName || '') + ' ' + rub(num(s.price), 0)).join(', ') + '. If this order is one of them, untick the box so it is not counted twice.</p>' : '') +
+        '<div class="row" style="margin-top:16px;flex-wrap:nowrap"><button type="button" class="btn" data-ol="clear">Clear</button><button type="button" class="btn pri" data-ol="done" style="flex:1">Save past sale</button></div></div>'; };
     const past = () => { const P = Object.values(S.orders || {}).filter(x => !x.deleted).sort((a, b) => String(b.created).localeCompare(String(a.created))).slice(0, 15);
-      $('#oPast').innerHTML = P.length ? '<div class="ilist">' + P.map(x => '<a class="it" href="#receipt-' + esc(x.id) + '" style="text-decoration:none;color:inherit"><span><b>' + esc(x.no) + '</b> · ' + fdate(x.date) + (x.customer ? ' · ' + esc(x.customer) : '') + '</span><span class="q">' + x.lines.reduce((s, l) => s + (num(l.qty) || 0), 0) + ' items</span><span class="c">' + rub(x.total, 0) + ' ›</span></a>').join('') + '</div>' : '<p class="small muted" style="margin:0">Receipts you create appear here.</p>'; };
+      $('#oPast').innerHTML = P.length ? '<div class="ilist">' + P.map(x => '<a class="it" href="#receipt-' + esc(x.id) + '" style="text-decoration:none;color:inherit"><span><b>' + esc(ordNo(x)) + '</b> · ' + fdate(x.date) + (x.customer ? ' · ' + esc(x.customer) : '') + '</span><span class="q">' + x.lines.reduce((s, l) => s + (num(l.qty) || 0), 0) + ' items</span><span class="c">' + rub(x.total, 0) + ' ›</span></a>').join('') + '</div>' : '<p class="small muted" style="margin:0">Receipts and past sales you save appear here.</p>'; };
     const all = () => { saveDraft(); list(); lines(); totals(); };
     const custInfo = () => { const c = custByName(o.customer); o.customerId = c ? c.id : null; const el = $('#oCustInfo'); if (!el) return;
       if (!c) { el.innerHTML = o.customer.trim() ? '<p class="small muted" style="margin:-4px 0 14px">New customer: saved when you create the receipt.</p>' : ''; return; }
@@ -2189,7 +2205,7 @@ VIEWS.order = {
     ol.addEventListener('touchend', () => { if (!sw) return; const { c, dx } = sw; sw = null; c.classList.remove('swiping');
       if (dx < -110) { c.style.transform = 'translateX(-110%)'; c.style.opacity = '0'; setTimeout(() => { const k = +c.dataset.line, gone = o.lines.splice(k, 1)[0]; all(); toast((S.rec[gone.recipeId] || {}).name + ' removed'); }, 180); }
       else { c.style.transform = ''; c.style.opacity = ''; } });
-    $('#oDate').onchange = e => { o.date = e.target.value || today(); saveDraft(); totals(); };
+    $('#oDate').onchange = e => { o.date = e.target.value || today(); saveDraft(); lines(); totals(); };
     $('#oQ').oninput = e => { OQ.q = e.target.value; list(); };
     $('#oCats').onclick = e => { const b = e.target.closest('[data-pill]'); if (!b) return; OQ.cat = b.dataset.pill; $('#oCats').innerHTML = catPills(OQ.cat, false); list(); };
     $('#oList').onclick = e => { const b = e.target.closest('[data-add]'); if (!b) return; const r = S.rec[b.dataset.add]; const w = defaultWeight(r);
@@ -2200,12 +2216,13 @@ VIEWS.order = {
     main.oninput = e => { const t = e.target, box = t.closest('[data-line]');
       if (!box || !t.dataset.of) return; const l = o.lines[+box.dataset.line];
       if (t.dataset.of === 'unitPrice') { l.unitPrice = num(t.value); l.priceEdited = true; } else l[t.dataset.of] = num(t.value);
-      const f = lineFigures(l); $('[data-lt]', box).textContent = isNum(f.total) ? rub(f.total) : '—';
+      const f = lineFigures(l, isPastOrder(o) ? o.date : null); $('[data-lt]', box).textContent = isNum(f.total) ? rub(f.total) : '—';
       if (t.dataset.of === 'weightG' && !l.priceEdited) { const pi = $('[data-of=unitPrice]', box); if (pi) pi.value = numOut(isNum(f.unit) ? Math.round(f.unit * 100) / 100 : null); }
       saveDraft(); totals(); };
     main.onchange = e => { const t = e.target;
+      if (t.id === 'oToSales') { o.toSales = t.checked; return saveDraft(); }
       if (t.id === 'oIng') { o.showIngredients = t.checked; return saveDraft(); } if (t.id === 'oNut') { o.showNutrition = t.checked; return saveDraft(); } 
-      if (t.dataset.of) { saveDraft(); lines(); list(); totals(); } };
+      /* totals are already up to date from typing; redrawing them here would swallow a tap on Create receipt */ if (t.dataset.of) { saveDraft(); lines(); list(); } };
     main.onclick = e => {
       const b = e.target.closest('[data-ol]'); if (!b) return; e.preventDefault(); const a = b.dataset.ol, box = b.closest('[data-line]'), l = box ? o.lines[+box.dataset.line] : null;
       if (a === 'plus') l.qty = (num(l.qty) || 0) + 1;
@@ -2243,15 +2260,17 @@ async function finishOrder() {
   if (!o.lines.length) return toast('Add at least one item', 1);
   if (!T.ok) return toast('Every line needs a price', 1);
   if (o.lines.some(l => !(num(l.qty) > 0) || !(num(l.weightG) > 0))) return toast('Quantity and weight must be more than zero', 1);
-  const no = 'LADNO-' + String(S.settings.nextReceipt || 1).padStart(4, '0');
+  const past = isPastOrder(o), toSales = !past || o.toSales !== false;
+  const no = past ? '' : 'LADNO-' + String(S.settings.nextReceipt || 1).padStart(4, '0');
   let cust = custByName(o.customer); if (!cust && (o.customer || '').trim()) { cust = { id: uid('c'), name: o.customer.trim(), phone: '', birthday: '', valued: false, notes: '', deleted: false, created: new Date().toISOString() }; await put('customers', cust); }
-  const rec = { id: o.id, no, date: o.date || today(), customer: (o.customer || '').trim(), customerId: cust ? cust.id : null, showIngredients: !!o.showIngredients, showNutrition: !!o.showNutrition, created: new Date().toISOString(), deleted: false,
+  const rec = { id: o.id, no, past, date: o.date || today(), customer: (o.customer || '').trim(), customerId: cust ? cust.id : null, showIngredients: !!o.showIngredients, showNutrition: !!o.showNutrition, created: new Date().toISOString(), deleted: false,
     lines: o.lines.map((l, k) => { const f = T.F[k]; return { recipeId: l.recipeId, name: f.r.name, nameRu: ruRec(f.r), qty: num(l.qty), weightG: num(l.weightG), unitPrice: f.unit, total: f.total, cost: f.cost, ingredients: labelIngredients(f.r), nutrition: (() => { const n = recNutrition(f.r); return n.ok ? n.per100 : null; })() }; }),
     subtotal: T.subtotal, discountPct: T.discountPct, discount: T.discount, discountName: T.discount ? (o.discountName || '') : '', discountNameRu: T.discount ? (o.discountNameRu || '') : '', total: T.total, cost: T.cost, phone: S.settings.businessPhone || PHONE_DEFAULT };
   await put('orders', rec);
   const keep = 1 - T.discountPct / 100;
-  for (const [k, l] of o.lines.entries()) { const f = T.F[k], c = f.q.c;
-    await put('sales', { id: uid('s'), date: rec.date, recipeId: l.recipeId, productName: f.r.name, weightG: num(l.weightG) * num(l.qty), items: num(l.qty), costPerGram: c.costPerGram, packagingCost: (c.packagingPerItem || 0) * num(l.qty), price: Math.round(f.total * keep * 100) / 100, note: 'Order ' + no + (T.discount ? ', ' + numOut(T.discountPct) + ' % discount' + (o.discountName ? ' (' + o.discountName + ')' : '') : '') + (rec.customer ? ', ' + rec.customer : ''), orderId: rec.id, deleted: false, created: rec.created }); }
+  if (toSales) for (const [k, l] of o.lines.entries()) { const f = T.F[k], c = f.q.c;
+    await put('sales', { id: uid('s'), date: rec.date, recipeId: l.recipeId, productName: f.r.name, weightG: num(l.weightG) * num(l.qty), items: num(l.qty), costPerGram: c.costPerGram, packagingCost: (c.packagingPerItem || 0) * num(l.qty), price: Math.round(f.total * keep * 100) / 100, note: (past ? 'Past sale' : 'Order ' + no) + (T.discount ? ', ' + numOut(T.discountPct) + ' % discount' + (o.discountName ? ' (' + o.discountName + ')' : '') : '') + (rec.customer ? ', ' + rec.customer : ''), orderId: rec.id, deleted: false, created: rec.created }); }
+  if (past) { ORD = Object.assign(newOrder(), { date: rec.date, toSales: o.toSales }); saveDraft(); toast('Past sale saved' + (rec.customer ? ' to ' + rec.customer + '\'s orders' : '') + (toSales ? ' and the sales log' : '')); render(); window.scrollTo(0, 0); return; }
   await putSettings({ nextReceipt: (S.settings.nextReceipt || 1) + 1 });
   ORD = newOrder(); saveDraft(); location.hash = '#receipt-' + rec.id;
 }
@@ -2277,7 +2296,7 @@ async function drawReceipt(o) {
   const line = (x1, x2, color, dash) => { const yy = y; ops.push(c => { c.save(); c.strokeStyle = color || C.stone; c.lineWidth = 2; if (dash) c.setLineDash(dash); c.beginPath(); c.moveTo(x1, yy); c.lineTo(x2, yy); c.stroke(); c.restore(); }); };
   // Header
   if (logo) { const s = 230, h = s * logo.height / logo.width, yy = y; ops.push(c => c.drawImage(logo, (W - s) / 2, yy, s, h)); y += h; }
-  y += 74; text('ЧЕК № ' + o.no.replace(/^LADNO-/, ''), W / 2, 22, { align: 'center', color: C.oat, w: 600, ls: 4 });
+  y += 74; text(o.no ? 'ЧЕК № ' + o.no.replace(/^LADNO-/, '') : 'ЧЕК', W / 2, 22, { align: 'center', color: C.oat, w: 600, ls: 4 });
   y += 46; text(dateRu(o.date), W / 2, 30, { align: 'center', color: C.ink });
   if (o.customer) { y += 44; text('Для: ' + o.customer, W / 2, 26, { align: 'center', color: C.soft }); }
   y += 56; line(W / 2 - 60, W / 2 + 60, C.oat); y += 30;
@@ -2349,8 +2368,8 @@ async function receiptPdf(o) {
   return pdfFromJpeg(new Uint8Array(await blob.arrayBuffer()), cv.width, cv.height);
 }
 async function shareReceipt(o, mode) {
-  const pdf = await receiptPdf(o), name = o.no + '.pdf', file = new File([pdf], name, { type: 'application/pdf' });
-  if (mode !== 'save' && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'LADNO receipt ' + o.no }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  const pdf = await receiptPdf(o), name = (o.no || 'LADNO-' + o.date) + '.pdf', file = new File([pdf], name, { type: 'application/pdf' });
+  if (mode !== 'save' && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'LADNO receipt ' + (o.no || fdate(o.date)) }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   const url = URL.createObjectURL(pdf), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 8000);
   toast('Saved ' + name);
 }
@@ -2358,12 +2377,13 @@ VIEWS.receipt = {
   render(id) {
     const o = (S.orders || {})[id];
     if (!o) return '<div class="narrow"><a class="back" href="#order">‹ Order</a><div class="card empty"><h2>Receipt not found</h2></div></div>';
-    return '<div class="narrow"><a class="back" href="#order">‹ Order</a><div class="top" style="margin-bottom:14px"><div><h1>' + esc(o.no) + '</h1><p>' + fdate(o.date) + (o.customer ? ' · ' + esc(o.customer) : '') + ' · ' + rub(o.total, 0) + '</p></div></div>' +
+    return '<div class="narrow"><a class="back" href="#order">‹ Order</a><div class="top" style="margin-bottom:14px"><div><h1>' + esc(ordNo(o)) + '</h1><p>' + fdate(o.date) + (o.customer ? ' · ' + esc(o.customer) : '') + ' · ' + rub(o.total, 0) + '</p></div></div>' +
       '<div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><button type="button" class="btn pri" id="rcShare" style="flex:1">Send PDF</button><button type="button" class="btn" id="rcSave">Save PDF</button></div>' +
       '<div class="card" style="margin-bottom:12px"><label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="rcIng"' + (o.showIngredients ? ' checked' : '') + ' style="width:22px;min-height:22px"> Show ingredients</label><label class="row" style="flex-wrap:nowrap;margin-top:10px"><input type="checkbox" id="rcNut"' + (o.showNutrition ? ' checked' : '') + ' style="width:22px;min-height:22px"> Show nutritional value</label>' +
       (o.showNutrition && o.lines.some(l => !(S.rec[l.recipeId] && hasNutrition(S.rec[l.recipeId]))) ? '<p class="small muted" style="margin-bottom:0">Some items have no finished weight, so their nutrition cannot be worked out.</p>' : '') + '</div>' +
       '<div class="card" style="padding:10px"><img id="rcImg" alt="Receipt preview" style="width:100%;display:block;border-radius:12px"></div>' +
-      '<p class="small muted">Gross profit on this order: ' + rub(o.total - o.cost) + ' (' + pct(o.total ? (o.total - o.cost) / o.total : null, 0) + '). This is not shown on the receipt.</p></div>';
+      '<p class="small muted">Gross profit on this order: ' + rub(o.total - o.cost) + ' (' + pct(o.total ? (o.total - o.cost) / o.total : null, 0) + '). This is not shown on the receipt.</p>' +
+      '<button type="button" class="btn" id="rcDel" style="margin-top:6px">Delete this order</button></div>';
   },
   after(id) {
     const o = (S.orders || {})[id]; if (!o) return;
@@ -2372,6 +2392,10 @@ VIEWS.receipt = {
     $('#rcSave').onclick = () => shareReceipt(o, 'save');
     $('#rcIng').onchange = e => { o.showIngredients = e.target.checked; put('orders', o); draw(); };
     $('#rcNut').onchange = e => { o.showNutrition = e.target.checked; put('orders', o); render(); };
+    $('#rcDel').onclick = () => { if (!canEdit()) return viewOnly(); const ss = live(S.sales).filter(s => s.orderId === o.id);
+      confirmDlg('Delete this order?', esc(ordNo(o) + ' · ' + fdate(o.date) + (o.customer ? ' · ' + o.customer : '') + ' · ' + rub(o.total, 0)) + '. It is removed from the customer\'s orders' + (ss.length ? ', and its ' + ss.length + ' sale' + (ss.length === 1 ? '' : 's') + ' move to the bin' : '') + '.', 'Delete', async () => {
+        const at = new Date().toISOString(); for (const s of ss) await put('sales', Object.assign(clone(s), { deleted: true, deletedAt: at }));
+        await put('orders', Object.assign(clone(o), { deleted: true, deletedAt: at, modified: at })); const c = o.customerId && (S.customers || {})[o.customerId]; location.hash = c && !c.deleted ? '#c-' + c.id : '#order'; toast('Order deleted'); }, true); };
     draw();
   }
 };
