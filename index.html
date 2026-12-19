@@ -246,6 +246,10 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
 .ilist{display:flex;flex-direction:column}
 .ilist .it{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:16px}
 .ilist .it:last-child{border-bottom:0}
+.ph{width:100%;border-collapse:collapse;font-size:15px}.ph th{font-size:12px;font-weight:600;color:var(--muted);text-align:left;padding:0 4px 6px;border-bottom:1px solid var(--line2)}.ph td{padding:10px 4px;border-bottom:1px solid var(--line);vertical-align:top}.ph tr:last-child td{border-bottom:0}.ph .n{text-align:right;white-space:nowrap}.ph small{color:var(--muted);font-size:12.5px}
+.chg{display:inline-block;font-weight:700;font-size:14px;padding:2px 8px;border-radius:999px;white-space:nowrap}.chg.up{color:#A3322A;background:rgba(196,60,48,.12)}.chg.down{color:#2F6B3A;background:rgba(63,125,74,.14)}.chg.flat{color:var(--muted);background:rgba(120,120,110,.10)}
+.price-hero .chg.up{color:#FFB4A8;background:rgba(255,140,120,.22)}.price-hero .chg.down{color:#B5F0BE;background:rgba(150,230,160,.20)}.price-hero .chg.flat{color:#F4F0E7;background:rgba(244,240,231,.16)}
+html.dark .chg.up{color:#FF9A8C;background:rgba(255,120,100,.16)}html.dark .chg.down{color:#93D69F;background:rgba(120,200,130,.16)}
 .ilist .it .q{color:var(--muted);white-space:nowrap}
 .ilist .it .c{font-weight:650;white-space:nowrap;min-width:84px;text-align:right}
 .ilist .it.tot{font-weight:700;border-top:1px solid var(--line2);border-bottom:0;margin-top:4px}
@@ -805,12 +809,120 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
     return Object.keys(g).sort().map(function (k) { var o = g[k]; o.margin = o.revenue ? o.grossProfit / o.revenue : null; o.markup = o.cost ? o.grossProfit / o.cost : null; return o; });
   }
 
+
+
+  // Every purchase, oldest first, with its cost per g/ml/piece and the change against the purchase before.
+  function priceHistory(ing) {
+    var prev = null;
+    return purchases(ing).map(function (h) {
+      var c = ingredientCost({ kind: ing.kind, purchaseQty: h.purchaseQty, purchaseUnit: h.purchaseUnit, purchasePrice: h.purchasePrice, gramsPerUnit: ing.gramsPerUnit, densityGPerMl: ing.densityGPerMl });
+      var o = { p: h, ok: c.ok, cost: c.ok ? c.costPerBase : null, unit: c.ok ? c.baseUnit : null, change: null };
+      if (o.ok && prev && prev.unit === o.unit && prev.cost) o.change = o.cost / prev.cost - 1;
+      if (o.ok) prev = o; return o;
+    });
+  }
+  /* ---------- update files (e.g. a new round of prices) ----------
+   * An update file lists steps to apply to the data already on the phone; nothing else is touched.
+   *   { op:'purchase', id, names, purchase:{date,purchaseQty,purchaseUnit,purchasePrice,supplier,note} }  adds a dated purchase (old ones stay)
+   *   { op:'rename', id, names, to }            { op:'merge', id, names, into, intoNames }  duplicate: purchases move over, recipes repointed, duplicate goes to the bin
+   *   { op:'relink', recipe, recipeNames, from, fromNames, to, toNames }   one recipe uses a different ingredient
+   *   { op:'add', ingredient:{...} }
+   * Items are found by id, else by any of their names (case ignored). Steps already done are skipped, so loading twice changes nothing. */
+  function applyUpdate(db, upd, opts) {
+    opts = opts || {}; var now = opts.now || new Date().toISOString(), mkId = opts.uid || function (p) { return p + '-' + Math.random().toString(36).slice(2, 9); };
+    var I = db.ingredients, R = db.recipes, out = [];
+    function live(o) { return o && !o.deleted; }
+    function low(s) { return String(s || '').trim().toLowerCase(); }
+    function findIng(id, names) {
+      if (id && live(I[id])) return I[id];
+      var ns = (names || []).map(low), hit = null;
+      Object.keys(I).forEach(function (k) { if (!hit && live(I[k]) && ns.indexOf(low(I[k].name)) >= 0) hit = I[k]; });
+      return hit;
+    }
+    function findRec(id, names) {
+      if (id && live(R[id])) return R[id];
+      var ns = (names || []).map(low), hit = null;
+      Object.keys(R).forEach(function (k) { if (!hit && live(R[k]) && ns.indexOf(low(R[k].name)) >= 0) hit = R[k]; });
+      return hit;
+    }
+    function log(ing, text) { ing.log = (ing.log || []).concat([{ at: now, text: text }]); ing.modified = now; }
+    function rep(ok, text, done) { out.push({ ok: ok, text: text, skipped: !!done }); }
+    function money(v) { return '₽' + (Math.round(v * 100) / 100); }
+    (upd.ops || []).forEach(function (o) {
+      var a, b, r, label = (o.names && o.names[0]) || o.id;
+      if (o.op === 'purchase') {
+        a = findIng(o.id, o.names); var p = o.purchase || {};
+        if (!a) return rep(false, label + ': not found on this phone, price not added');
+        var same = (a.history || []).some(function (h) { return h.date === p.date && num(h.purchasePrice) === num(p.purchasePrice) && num(h.purchaseQty) === num(p.purchaseQty) && h.purchaseUnit === p.purchaseUnit; });
+        if (same) return rep(true, a.name + ': this purchase is already here', true);
+        var before = ingredientCost(a);
+        a.history = (a.history || []).concat([{ id: mkId('pu'), date: p.date || null, purchaseQty: p.purchaseQty, purchaseUnit: p.purchaseUnit, purchasePrice: p.purchasePrice, supplier: p.supplier || '', note: p.note || '', source: upd.title || 'Update file' }]);
+        syncCurrent(a); var after = ingredientCost(a);
+        var ch = before.ok && after.ok && before.costPerBase ? (after.costPerBase / before.costPerBase - 1) : null;
+        var t = 'New purchase ' + (p.date || '') + ': ' + money(num(p.purchasePrice)) + ' for ' + p.purchaseQty + ' ' + p.purchaseUnit + (p.supplier ? ' at ' + p.supplier : '') + (ch === null ? '' : ' (' + (ch >= 0 ? '+' : '') + Math.round(ch * 1000) / 10 + '% per ' + after.baseUnit + ')');
+        log(a, t); return rep(true, a.name + ': ' + t);
+      }
+      if (o.op === 'rename') {
+        a = findIng(o.id, (o.names || []).concat([o.to]));
+        if (!a) return rep(false, label + ': not found on this phone, not renamed');
+        if (a.name === o.to) return rep(true, o.to + ': already has this name', true);
+        var was = a.name; a.name = o.to; log(a, 'Name: ' + was + ' → ' + o.to); return rep(true, 'Renamed ' + was + ' → ' + o.to);
+      }
+      if (o.op === 'merge') {
+        a = findIng(o.id, o.names); b = findIng(o.into, o.intoNames);
+        if (!a) return rep(true, label + ': already joined or not on this phone', true);
+        if (!b) return rep(false, label + ': could not find ' + ((o.intoNames || [])[0] || o.into) + ' to join it into');
+        if (a === b) return rep(true, label + ': already joined', true);
+        b.history = (a.history || []).map(function (h) { var c = JSON.parse(JSON.stringify(h)); c.id = mkId('pu'); c.note = ((c.note ? c.note + ' · ' : '') + 'moved from ' + a.name); return c; }).concat(b.history || []); // older duplicates go first, so the kept item's own price stays the one before
+        var n = 0; Object.keys(R).forEach(function (k) { var rr = R[k]; (rr.lines || []).concat(rr.packaging || []).forEach(function (l) { if (l.refId === a.id) { l.refId = b.id; n++; rr.modified = now; } }); });
+        syncCurrent(b); log(b, 'Joined duplicate "' + a.name + '" into this item: its ' + (a.history || []).length + ' purchase(s) moved here' + (n ? ', ' + n + ' recipe line(s) now use this item' : ''));
+        a.deleted = true; a.deletedAt = now; log(a, 'Duplicate of ' + b.name + ': joined into it and moved to the bin');
+        return rep(true, 'Joined ' + a.name + ' into ' + b.name + (n ? ' (' + n + ' recipe line' + (n === 1 ? '' : 's') + ' moved)' : ''));
+      }
+      if (o.op === 'relink') {
+        r = findRec(o.recipe, o.recipeNames); a = findIng(o.from, o.fromNames); b = findIng(o.to, o.toNames);
+        var rn = (o.recipeNames || [])[0] || o.recipe;
+        if (!r) return rep(false, rn + ': recipe not found on this phone');
+        if (!b) return rep(false, rn + ': could not find ' + ((o.toNames || [])[0] || o.to));
+        var m = 0; if (a) (r.lines || []).forEach(function (l) { if (l.refId === a.id && (!o.qty || num(l.qty) === num(o.qty))) { l.refId = b.id; m++; } });
+        if (!m) { var already = (r.lines || []).some(function (l) { return l.refId === b.id; }); return rep(already, rn + ': ' + (already ? 'already uses ' + b.name : 'no line with ' + ((o.fromNames || [])[0] || o.from) + ' to change'), already); }
+        r.modified = now; return rep(true, r.name + ': now uses ' + b.name + (a ? ' instead of ' + a.name : ''));
+      }
+      if (o.op === 'add') {
+        var x = o.ingredient || {}; a = findIng(x.id, [x.name]);
+        if (a) return rep(true, x.name + ': already here', true);
+        var nw = JSON.parse(JSON.stringify(x)); nw.id = nw.id && !I[nw.id] ? nw.id : mkId('i'); nw.created = nw.modified = now; nw.deleted = false;
+        (nw.history || []).forEach(function (h) { if (!h.id) h.id = mkId('pu'); }); syncCurrent(nw); nw.log = [{ at: now, text: 'Added from ' + (upd.title || 'an update file') }];
+        I[nw.id] = nw; return rep(true, 'Added ' + nw.name);
+      }
+      if (o.op === 'moveHistory') { // purchases recorded under the wrong item move to the right one
+        a = findIng(o.from, o.fromNames); b = findIng(o.to, o.toNames);
+        if (!a || !b) return rep(false, label + ': could not find both items to move old prices');
+        var mv = (a.history || []).filter(function (h) { return !h.movedFrom && (!o.before || !h.date || h.date < o.before) && (!o.noteHas || String(h.note || '').indexOf(o.noteHas) >= 0); });
+        if (!mv.length) return rep(true, a.name + ': old prices already moved', true);
+        a.history = (a.history || []).filter(function (h) { return mv.indexOf(h) < 0; });
+        b.history = mv.map(function (h) { var c = JSON.parse(JSON.stringify(h)); c.movedFrom = a.name; c.note = ((c.note ? c.note + ' · ' : '') + 'recorded under ' + a.name + ' before'); return c; }).concat(b.history || []);
+        syncCurrent(a); syncCurrent(b);
+        log(a, mv.length + ' old purchase(s) moved to ' + b.name + ' (they were for that product)'); log(b, mv.length + ' old purchase(s) moved here from ' + a.name);
+        return rep(true, 'Moved ' + mv.length + ' old price' + (mv.length === 1 ? '' : 's') + ' from ' + a.name + ' to ' + b.name);
+      }
+      if (o.op === 'dateUndated') {
+        var cnt = 0; Object.keys(I).forEach(function (k) { var g = I[k]; if (!live(g)) return; var c2 = 0;
+          (g.history || []).forEach(function (h) { if (!h.date) { h.date = o.date; c2++; } });
+          if (c2) { cnt += c2; syncCurrent(g); log(g, c2 + ' undated purchase' + (c2 === 1 ? '' : 's') + ' dated ' + o.date + (o.why ? ' (' + o.why + ')' : '')); } });
+        return cnt ? rep(true, 'Dated ' + cnt + ' older purchase' + (cnt === 1 ? '' : 's') + ' ' + o.date) : rep(true, 'Older purchases already have dates', true);
+      }
+      rep(false, 'Unknown step: ' + o.op);
+    });
+    return out;
+  }
+
   return {
     UNITS: UNITS, COST_CATS: COST_CATS, num: num, isNum: isNum, baseUnitOf: baseUnitOf, toGrams: toGrams, convertToBase: convertToBase,
     ingredientCost: ingredientCost, priceChange: priceChange, purchases: purchases, purchaseOf: purchaseOf, syncCurrent: syncCurrent, priceSeries: priceSeries, priceTrend: priceTrend, consolidateIngredients: consolidateIngredients, nameHasPrice: nameHasPrice, priceImpact: priceImpact, nutritionFor: nutritionFor, itemNutrition: itemNutrition, recipeNutrition: recipeNutrition, addDays: addDays, costCatLabel: costCatLabel, calcRecipe: calcRecipe,
     marginToMarkup: marginToMarkup, markupToMargin: markupToMargin, validatePct: validatePct, priceFromCost: priceFromCost,
     analyzePrice: analyzePrice, roundPrice: roundPrice, priceRecipe: priceRecipe, scenarioTable: scenarioTable,
-    sensitivity: sensitivity, costDrivers: costDrivers, assess: assess, saleFigures: saleFigures, aggregateSales: aggregateSales
+    sensitivity: sensitivity, costDrivers: costDrivers, assess: assess, saleFigures: saleFigures, aggregateSales: aggregateSales, applyUpdate: applyUpdate, priceHistory: priceHistory
   };
 });
 </script>
@@ -1066,6 +1178,40 @@ details summary{cursor:pointer;font-weight:650;min-height:40px;display:flex;alig
     var nr2 = E.recipeNutrition({ id: 'n', lines: [L('b', 100), L('x', 50)], finishedWeight: 150 }, { ingredients: { b: nI.b, x: { id: 'x', name: 'Mystery powder', purchaseUnit: 'g' } } });
     t('Unknown ingredient is flagged', nr2.missing[0], 'Mystery powder');
     t('An entered value wins over the reference', E.itemNutrition({ name: 'Butter', nutrition: { kcal: 700 } }).kcal, 700);
+    // 22. Update files: new prices are added as purchases, history kept, renames, duplicates joined, recipe links changed
+    var uI = { milk: { id: 'milk', name: 'Milk', purchaseQty: 1400, purchaseUnit: 'g', purchasePrice: 135, history: [{ id: 'h1', date: null, purchaseQty: 1400, purchaseUnit: 'g', purchasePrice: 135 }] },
+      van: { id: 'van', name: 'Vanilla sugar', purchaseQty: 16, purchaseUnit: 'g', purchasePrice: 14, history: [{ id: 'h2', date: null, purchaseQty: 16, purchaseUnit: 'g', purchasePrice: 14 }] },
+      van2: { id: 'van2', name: 'Vanilla', purchaseQty: 8, purchaseUnit: 'g', purchasePrice: 7, history: [{ id: 'h3', date: null, purchaseQty: 8, purchaseUnit: 'g', purchasePrice: 7 }] },
+      dk: { id: 'dk', name: 'Dark chocolate', purchaseQty: 150, purchaseUnit: 'g', purchasePrice: 210, history: [] }, bar: { id: 'bar', name: 'Chocolate bar', purchaseQty: 75, purchaseUnit: 'g', purchasePrice: 125, history: [] }, gar: { id: 'gar', name: 'Decoration', purchaseQty: 10, purchaseUnit: 'g', purchasePrice: 196, history: [] } };
+    var uR = { tr: { id: 'tr', name: 'Truffles', lines: [L('dk', 127), L('gar', 1)] }, bb: { id: 'bb', name: 'Banana Bread', lines: [L('van2', 8)] } };
+    var uF = { title: 'Prices Dec 2026', ops: [
+      { op: 'relink', recipe: 'tr', from: 'dk', to: 'bar', qty: 127 }, { op: 'relink', recipe: 'tr', from: 'gar', to: 'dk', qty: 1 },
+      { op: 'merge', id: 'van2', names: ['Vanilla'], into: 'van' }, { op: 'rename', id: 'dk', names: ['Dark chocolate'], to: 'Gold kandurin' }, { op: 'rename', id: 'bar', names: ['Chocolate bar'], to: 'Dark chocolate' },
+      { op: 'purchase', id: 'milk', names: ['Milk'], purchase: { date: '2026-12-19', purchaseQty: 1400, purchaseUnit: 'g', purchasePrice: 130, supplier: '5ka' } },
+      { op: 'purchase', id: 'gone', names: ['Saffron'], purchase: { date: '2026-12-19', purchaseQty: 1, purchaseUnit: 'g', purchasePrice: 900 } },
+      { op: 'add', ingredient: { id: 'blue', name: 'Blueberry', kind: 'ingredient', category: 'Fruit & vegetables', history: [{ date: '2026-12-19', purchaseQty: 500, purchaseUnit: 'g', purchasePrice: 450, supplier: 'Maroz NSK' }] } }] };
+    var uRep = E.applyUpdate({ ingredients: uI, recipes: uR }, uF, { now: '2026-12-19T10:00:00Z' });
+    t('Update: new price becomes current', uI.milk.purchasePrice, 130);
+    t('Update: old price stays in history', uI.milk.history.length, 2);
+    t('Update: price change written to the log', /New purchase 2026-12-19: ₽130 for 1400 g at 5ka/.test(uI.milk.log[0].text), true);
+    t('Update: duplicate goes to the bin', uI.van2.deleted, true);
+    t('Update: its purchases move to the kept item', uI.van.history.length, 2);
+    t('Update: recipe using the duplicate now uses the kept item', uR.bb.lines[0].refId, 'van');
+    t('Update: Truffles 127 g line uses the bar', uR.tr.lines[0].refId, 'bar');
+    t('Update: Truffles 1 g line uses the renamed gold', uR.tr.lines[1].refId, 'dk');
+    t('Update: renamed', uI.dk.name + ' / ' + uI.bar.name, 'Gold kandurin / Dark chocolate');
+    t('Update: new ingredient added with its price', uI.blue.purchasePrice, 450);
+    t('Update: missing item reported, not invented', uRep.filter(function (x) { return !x.ok; }).length, 1);
+    var uRep2 = E.applyUpdate({ ingredients: uI, recipes: uR }, uF, { now: '2026-12-20T10:00:00Z' });
+    t('Update loaded twice: nothing changes the second time', uRep2.filter(function (x) { return x.ok && !x.skipped; }).length, 0);
+    t('… milk still has 2 purchases', uI.milk.history.length, 2);
+    t('… Truffles lines unchanged', uR.tr.lines[0].refId + uR.tr.lines[1].refId, 'bardk');
+    var dI = { a: { id: 'a', name: 'A', history: [{ date: null, purchaseQty: 1000, purchaseUnit: 'g', purchasePrice: 100 }, { date: '2026-12-19', purchaseQty: 500, purchaseUnit: 'g', purchasePrice: 60 }] } };
+    E.applyUpdate({ ingredients: dI, recipes: {} }, { ops: [{ op: 'dateUndated', date: '2026-08-16' }] }, { now: '2026-12-19T10:00:00Z' });
+    t('Update: undated older purchase gets the given date', dI.a.history[0].date, '2026-08-16');
+    var ph = E.priceHistory(dI.a);
+    t('Price history: ₽100/kg → ₽120/kg is +20 %', ph[1].change, 0.2);
+    t('Price history: first purchase has no change', ph[0].change, null);
     return out;
   };
 });
@@ -2136,15 +2282,24 @@ VIEWS.ingredients = {
     window.onresize = () => { if (view === 'ingredients') go(idx(), false); };
     draw(); }
 };
+// Red when the price went up against the purchase before, green when it went down.
+const chgTag = (c, d) => !isNum(c) ? '<span class="small muted">—</span>' : Math.abs(c) < 0.0005 ? '<span class="chg flat">no change</span>' : '<span class="chg ' + (c > 0 ? 'up">▲ +' : 'down">▼ −') + pct(Math.abs(c), d === undefined ? 1 : d) + '</span>';
+function historyTable(i, pack) {
+  const rows = E.priceHistory(i).slice().reverse(), cur = E.purchaseOf(i);
+  if (!rows.length) return '<p class="muted small">No purchases yet.</p>';
+  const u = (rows.find(r => r.ok) || {}).unit || 'g', mul = perMul(u, pack);
+  return '<table class="ph"><thead><tr><th>Date · shop</th><th class="n">' + (pack ? 'Per unit' : perLabel(u, false).replace('per ', 'Per ')) + '</th><th class="n">Change</th></tr></thead><tbody>' +
+    rows.map(r => { const p = r.p; return '<tr' + (p === cur ? ' style="font-weight:600"' : '') + '><td>' + (p.date ? fdate(p.date) : 'no date') + (p === cur ? ' <span class="tag ok">current</span>' : '') + (p.supplier ? '<br><small>' + esc(p.supplier) + '</small>' : '') + '</td><td class="n">' + (r.ok ? rub(r.cost * (r.unit === u ? mul : 1)) : '—') + '<br><small>' + rub(num(p.purchasePrice)) + ' for ' + (pack ? numOut(num(p.purchaseQty)) + ' pcs' : qtyf(num(p.purchaseQty), p.purchaseUnit)) + '</small>' + '</td><td class="n">' + chgTag(r.change) + '</td></tr>'; }).join('') + '</tbody></table>';
+}
 function ingCard(i) {
   const c = E.ingredientCost(i), ch = E.priceChange(i), cur = E.purchaseOf(i), used = usage(i.id), H = E.purchases(i).slice().reverse(), L = (i.log || []).slice().reverse();
   const unit = c.ok ? c.baseUnit : 'g', mul = perMul(unit, false);
   return '<article class="card icard"><h2 style="margin-bottom:4px">' + esc(i.name) + '</h2><p class="small muted" style="margin:0 0 16px">' + esc(i.category || '') + ' · used in ' + used.length + ' recipe' + (used.length === 1 ? '' : 's') + '</p>' +
     '<div class="price-hero" style="margin-bottom:14px"><small>Current price ' + perLabel(unit, false) + '</small><div class="big">' + (c.ok ? rub(c.costPerBase * mul) : '—') + '</div><small>' + (cur ? (cur.date ? 'bought ' + fdate(cur.date) : 'no date') + ' · ' + qtyf(num(cur.purchaseQty), cur.purchaseUnit) + ' for ' + rub(num(cur.purchasePrice)) + (cur.supplier ? ' · ' + esc(cur.supplier) : '') : 'no purchase yet') + '</small>' +
-    (ch && isNum(ch.pct) ? '<br><small>' + (ch.pct > 0 ? '▲ up ' : ch.pct < 0 ? '▼ down ' : 'no change ') + (ch.pct ? pct(Math.abs(ch.pct), 1) : '') + ' since the purchase before</small>' : '') + '</div>' +
+    (ch && isNum(ch.change) ? '<br><small>' + chgTag(ch.change) + ' since the purchase before</small>' : '') + '</div>' +
     '<div class="row" style="flex-wrap:nowrap;gap:10px;margin-bottom:18px"><button type="button" class="btn pri ibig" data-ic="edit" data-id="' + esc(i.id) + '" style="flex:1.4">Edit ingredient</button><button type="button" class="btn ibig" data-ic="buy" data-id="' + esc(i.id) + '" style="flex:1">+ Purchase</button></div>' +
     '<div class="sec" style="margin-top:0">Price over time</div><div data-chart="' + esc(i.id) + '"></div>' +
-    '<div class="sec">Purchases (' + H.length + ')</div>' + (H.length ? '<div class="ilist">' + H.map(p => '<div class="it"><span>' + (p.date ? fdate(p.date) : 'no date') + (p === cur ? ' <span class="tag ok">current</span>' : '') + (p.supplier ? '<br><small class="muted">' + esc(p.supplier) + '</small>' : '') + '</span><span class="q">' + qtyf(num(p.purchaseQty), p.purchaseUnit) + '</span><span class="c">' + rub(num(p.purchasePrice)) + '</span></div>').join('') + '</div>' : '<p class="muted small">No purchases yet.</p>') +
+    '<div class="sec">Price history (' + H.length + ' purchase' + (H.length === 1 ? '' : 's') + ')</div>' + historyTable(i, i.kind === 'packaging') +
     '<details style="margin-top:14px"><summary class="small"><b>Change log</b> · ' + (L.length ? L.length + ' change' + (L.length === 1 ? '' : 's') : 'no edits yet') + '</summary>' + (L.length ? '<div class="ilist small">' + L.map(x => '<div class="it"><span><b>' + fdate(String(x.at).slice(0, 10)) + '</b> ' + String(x.at).slice(11, 16) + '<br>' + esc(x.text) + '</span></div>').join('') + '</div>' : '<p class="small muted">Every edit from now on is listed here with its date, what changed, from what and to what.</p>') + '</details></article>';
 }
 // What changed between two versions of an ingredient, in plain words, for its change log.
@@ -2194,9 +2349,10 @@ const perMul = (unit, pack) => pack || unit === 'pcs' ? 1 : 1000;
 function purchaseRows(i, pack) {
   const h = E.purchases(i).slice().reverse(); const cur = E.purchaseOf(i);
   if (!h.length) return '<p class="muted small">No purchases yet.</p>';
-  return '<div class="scroll"><table class="stack"><thead><tr><th>Date bought</th><th class="n">' + (pack ? 'Units' : 'Bought') + '</th><th class="n">Paid</th><th class="n">' + (pack ? 'Per unit' : 'Per gram') + '</th><th>Supplier · note</th><th></th></tr></thead><tbody>' +
+  const chg = new Map(E.priceHistory(i).map(r => [r.p, r.change]));
+  return '<div class="scroll"><table class="stack"><thead><tr><th>Date bought</th><th class="n">' + (pack ? 'Units' : 'Bought') + '</th><th class="n">Paid</th><th class="n">' + (pack ? 'Per unit' : 'Per gram') + '</th><th class="n">Change</th><th>Supplier · note</th><th></th></tr></thead><tbody>' +
     h.map(p => { const c = E.ingredientCost({ kind: i.kind, purchaseQty: p.purchaseQty, purchaseUnit: p.purchaseUnit, purchasePrice: p.purchasePrice });
-      return '<tr' + (p === cur ? ' style="font-weight:600"' : '') + '><td>' + (p.date ? fdate(p.date) : '<span class="tag mid">no date</span>') + (p === cur ? '<br><span class="tag ok">current price</span>' : '') + '</td><td class="n">' + (pack ? numOut(num(p.purchaseQty)) : qtyf(num(p.purchaseQty), p.purchaseUnit)) + '</td><td class="n">' + rub(num(p.purchasePrice)) + '</td><td class="n">' + (c.ok ? rub(c.costPerBase, 4) : '<span class="tag bad">' + esc(c.errors[0].msg) + '</span>') + '</td><td class="small">' + esc([p.supplier, p.note].filter(Boolean).join(' · ') || '—') + '</td><td class="n" style="white-space:nowrap"><button type="button" class="btn sm" data-pa="edit" data-pid="' + esc(p.id) + '" title="Only to fix a typing mistake">Correct</button> <button type="button" class="btn sm" data-pa="del" data-pid="' + esc(p.id) + '">Remove</button></td></tr>'; }).join('') + '</tbody></table></div>';
+      return '<tr' + (p === cur ? ' style="font-weight:600"' : '') + '><td>' + (p.date ? fdate(p.date) : '<span class="tag mid">no date</span>') + (p === cur ? '<br><span class="tag ok">current price</span>' : '') + '</td><td class="n">' + (pack ? numOut(num(p.purchaseQty)) : qtyf(num(p.purchaseQty), p.purchaseUnit)) + '</td><td class="n">' + rub(num(p.purchasePrice)) + '</td><td class="n">' + (c.ok ? rub(c.costPerBase, 4) : '<span class="tag bad">' + esc(c.errors[0].msg) + '</span>') + '</td><td class="n" data-h="Change">' + chgTag(chg.get(p)) + '</td><td class="small">' + esc([p.supplier, p.note].filter(Boolean).join(' · ') || '—') + '</td><td class="n" style="white-space:nowrap"><button type="button" class="btn sm" data-pa="edit" data-pid="' + esc(p.id) + '" title="Only to fix a typing mistake">Correct</button> <button type="button" class="btn sm" data-pa="del" data-pid="' + esc(p.id) + '">Remove</button></td></tr>'; }).join('') + '</tbody></table></div>';
 }
 function purchaseForm(p, pack) {
   p = p || { date: today(), purchaseUnit: pack ? 'pcs' : 'g' };
@@ -2232,7 +2388,7 @@ function priceChart(i, pack) {
     path += ' H' + X(tr.end).toFixed(1);
     const ticks = [lo, (lo + hi) / 2, hi].map(v => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="rgba(41,45,39,.10)"/><text x="' + (L - 8) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="11" fill="#646a5f">' + esc(rub(v, v < 10 ? 2 : 0)) + '</text>').join('');
     const xl = [tr.start, tr.end].map((d, k) => '<text x="' + X(d) + '" y="' + (H - 10) + '" text-anchor="' + (k ? 'end' : 'start') + '" font-size="11" fill="#646a5f">' + esc(fdate(d)) + '</text>').join('');
-    const dots = pts.filter(p => !p.carried).map(p => '<circle cx="' + X(p.date) + '" cy="' + Y(p.cost * mul) + '" r="4" fill="#455541" stroke="#fff" stroke-width="1.5"><title>' + esc(fdate(p.date) + ': ' + rub(p.cost * mul) + ' ' + lab + (p.p && p.p.supplier ? ' · ' + p.p.supplier : '')) + '</title></circle>').join('');
+    let pv = null; const dots = pts.filter(p => !p.carried).map(p => { const v = p.cost * mul, col = pv === null || Math.abs(v - pv) < 1e-9 ? '#455541' : v > pv ? '#C43C30' : '#3F7D4A'; pv = v; return { p, col }; }).map(({ p, col }) => '<circle cx="' + X(p.date) + '" cy="' + Y(p.cost * mul) + '" r="5" fill="' + col + '" stroke="#fff" stroke-width="1.5"><title>' + esc(fdate(p.date) + ': ' + rub(p.cost * mul) + ' ' + lab + (p.p && p.p.supplier ? ' · ' + p.p.supplier : '')) + '</title></circle>').join('');
     h += '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Price ' + lab + ' over ' + rl[2] + '" style="display:block;max-width:100%">' + ticks + xl + '<path d="' + path + '" fill="none" stroke="#455541" stroke-width="2" stroke-linejoin="round"/>' + dots + '</svg>';
   }
   if (tr.enough && isNum(tr.change)) h += '<div class="tiles" style="margin-top:10px">' + ['Change', 'Lowest', 'Highest', 'Now'].map((l, k) => '<div class="tile"><span>' + l + (k ? ' ' + lab : '') + '</span><b>' + [(tr.change > 0 ? '+' : '') + pct(tr.change), rub(tr.min * mul), rub(tr.max * mul), rub(tr.to * mul)][k] + '</b></div>').join('') + '</div>';
@@ -2495,6 +2651,7 @@ VIEWS.settings = {
       '<div class="card"><h2>Defaults for new recipes</h2><form id="setF"><div class="fields">' + fld('Target gross margin, %', 'name="defaultMargin" inputmode="decimal" value="' + esc(pctOut(st.defaultMargin)) + '"') +
       '<label class="f"><span>Price rounding</span><select name="round">' + [['none', 'No rounding'], ['1', 'To ₽1'], ['5', 'To ₽5'], ['10', 'To ₽10'], ['50', 'To ₽50'], ['100', 'To ₽100']].map(([v, l]) => opt(v, l, (r.mode === 'none' ? 'none' : String(r.step)) === v)).join('') + '</select></label>' +
       fld('Tolerance around the target, points', 'name="tolerance" inputmode="decimal" value="' + esc(pctOut(st.tolerance)) + '"') + fld('Flag prices below this margin, %', 'name="reviewMargin" inputmode="decimal" value="' + esc(pctOut(st.reviewMargin)) + '"') + '</div><button class="btn pri" style="margin-top:12px">Save settings</button></form></div>' +
+      '<div class="card"><h2>Load an update file</h2><p class="small muted">For a file of new prices made for you (for example after checking prices in the shops). New prices are added as new purchases with their date; old prices stay in each ingredient\'s history. Nothing else on this phone changes. You see the list of changes before anything is saved.</p><label class="btn pri">Choose update file<input type="file" accept=".json,application/json" id="updIn" hidden></label></div>' +
       '<div class="card"><h2>Import ingredients from CSV</h2><p class="small muted">Columns: name; category; quantity; unit (g, kg, ml, l, pcs); price; supplier; date. Separator: semicolon or comma. Matching names get a new price, added to their history.</p><label class="btn">Choose CSV<input type="file" accept=".csv,text/csv" id="csvIn" hidden></label></div>' +
       '<div class="card"><h2>Bin (' + trash.length + ')</h2>' + (trash.length ? '<table class="stack"><thead><tr><th>Type</th><th>Name</th><th>Deleted</th><th></th></tr></thead><tbody>' + trash.map(([k, x, t]) => '<tr><td>' + t + '</td><td>' + esc(x.name || (x.productName + ' ' + fdate(x.date))) + '</td><td>' + fdate(x.deletedAt) + '</td><td class="row"><button class="btn sm" data-act="restore-item" data-k="' + k + '" data-id="' + esc(x.id) + '">Restore</button><button class="btn sm warn" data-act="purge" data-k="' + k + '" data-id="' + esc(x.id) + '">Delete</button></td></tr>').join('') + '</tbody></table>' : '<p class="muted">Empty. Deleted records come here and can be restored.</p>') + '</div>' +
       '<div class="card"><h2>Sheet audit</h2><p class="small muted">What was wrong in the original Google Sheet and how each figure was corrected.</p><a class="btn" href="#audit">Open sheet audit</a></div>' +
@@ -2510,6 +2667,7 @@ VIEWS.settings = {
       putSettings({ defaultMargin: m, tolerance: t, reviewMargin: rv, rounding: o.round === 'none' ? { mode: 'none' } : { mode: 'step', step: +o.round, dir: 'nearest' } }).then(() => toast('Settings saved')); };
     storeBadge();
     $('#bizPhone').onchange = e => putSettings({ businessPhone: e.target.value.trim() || PHONE_DEFAULT }).then(() => toast('Saved'));
+    $('#updIn').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(updateDialog); e.target.value = ''; };
     $('#csvIn').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(csvImport); e.target.value = ''; };
   }
 };
@@ -2533,6 +2691,25 @@ function restoreDialog(o) {
     if (o.settings) S.settings = Object.assign(clone(DEFAULTS), S.settings, o.settings);
     if (!S.settings.purchasesV2 || Object.values(S.ing).some(i => !i.deleted && i.group)) await migratePurchases();
     await persist(); schedule(); toast('Loaded ' + n + ' records');
+  });
+}
+function updateDialog(text) {
+  if (!canEdit()) return viewOnly();
+  let u; try { u = JSON.parse(text); } catch (e) { return toast('This is not an update file', 1); }
+  if (!u || u.app !== 'ladno' || u.type !== 'update' || !Array.isArray(u.ops)) return toast(u && Array.isArray(u.ingredients) ? 'This is a backup file: use Restore backup instead' : 'This is not a LADNO update file', 1);
+  const done = (S.settings.appliedUpdates || []).find(x => x.id === u.id);
+  const trial = E.applyUpdate({ ingredients: clone(S.ing), recipes: clone(S.rec) }, u, { uid });
+  const act = trial.filter(x => x.ok && !x.skipped), skip = trial.filter(x => x.skipped), bad = trial.filter(x => !x.ok);
+  const li = a => '<ul class="small" style="max-height:44vh;overflow:auto;padding-left:18px">' + a.map(x => '<li>' + esc(x.text) + '</li>').join('') + '</ul>';
+  confirmDlg(u.title || 'Update file', '<p>' + (u.note ? esc(u.note) + '</p><p>' : '') + '<b>' + act.length + ' change' + (act.length === 1 ? '' : 's') + '</b> to make' + (skip.length ? ', ' + skip.length + ' already done' : '') + '.</p>' +
+    (done ? '<div class="msg warn">This file was already loaded on ' + fdate(done.at.slice(0, 10)) + '. Loading it again changes only what is still missing.</div>' : '') +
+    (bad.length ? '<div class="msg err">Could not do ' + bad.length + ':' + li(bad) + '</div>' : '') + (act.length ? li(act) : '<p class="muted">Nothing left to change.</p>') +
+    '<p class="small muted">A copy of this phone\'s data is kept first, so it can be undone.</p>', act.length ? 'Apply ' + act.length + ' change' + (act.length === 1 ? '' : 's') : 'Close', async () => {
+    if (!act.length) return;
+    try { await idbReq('readwrite', st => st.put(backupObj(), 'before-update')); } catch (e) { try { localStorage.setItem('ladno-before-update', JSON.stringify(backupObj())); } catch (e2) {} }
+    const rep = E.applyUpdate({ ingredients: S.ing, recipes: S.rec }, u, { uid });
+    S.settings.appliedUpdates = (S.settings.appliedUpdates || []).filter(x => x.id !== u.id).concat([{ id: u.id, title: u.title || '', at: new Date().toISOString() }]);
+    await persist(); schedule(); toast('Applied ' + rep.filter(x => x.ok && !x.skipped).length + ' changes');
   });
 }
 function csvImport(text) {
