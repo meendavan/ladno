@@ -220,6 +220,7 @@ dialog{border:1px solid var(--glassedge);border-radius:26px;padding:0;max-width:
 dialog::backdrop{background:rgba(41,45,39,.35);backdrop-filter:blur(3px)}
 .dlg{padding:26px;max-height:86vh;overflow:auto}
 .ins-card h3{margin:0 0 6px;font-size:19px}.ins-card p{margin:6px 0 10px}.ins-big{font-family:var(--display);font-size:clamp(30px,7vw,40px);font-weight:700;color:var(--brand);line-height:1.1;letter-spacing:-.01em}.ins-big small{font-size:16px;font-weight:600;color:var(--muted);margin-left:6px;letter-spacing:0}.ins-card .ilist .it{grid-template-columns:minmax(0,1fr) auto auto}
+.bday{display:grid;grid-template-columns:1.4fr 1fr 1.4fr;gap:10px}
 .dlgx{position:sticky;top:0;float:right;z-index:3;width:44px;height:44px;margin:-10px -10px 0 12px;border-radius:50%;border:1px solid var(--line2);background:var(--card,#fff);color:var(--ink);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .toast{position:fixed;bottom:calc(100px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:rgba(41,45,39,.92);backdrop-filter:blur(12px);color:#F4F0E7;padding:14px 20px;border-radius:16px;z-index:40;max-width:90vw;font-size:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .toast.err{background:rgba(182,111,82,.95)}
@@ -1982,6 +1983,21 @@ const liveCust = () => live(S.customers || {}).sort((a, b) => a.name.localeCompa
 const custByName = n => { n = String(n || '').trim().toLowerCase(); return n ? liveCust().find(c => c.name.trim().toLowerCase() === n) || null : null; };
 const custOrders = id => live(S.orders || {}).filter(o => o.customerId === id).sort((a, b) => String(b.date + b.created).localeCompare(String(a.date + a.created)));
 const custStats = id => { const L = custOrders(id); return { n: L.length, spent: L.reduce((s, o) => s + (num(o.total) || 0), 0), last: L[0] || null }; };
+// Birthday as three simple lists: month, day, year (year optional). Stored as YYYY-MM-DD, or 0000-MM-DD when the year is not known.
+function bdayFields(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || '') || [], y = m[1] && m[1] !== '0000' ? +m[1] : '', mo = m[2] ? +m[2] : '', d = m[3] ? +m[3] : '', yNow = new Date().getFullYear();
+  const sel = (n, first, opts) => '<select name="' + n + '"><option value="">' + first + '</option>' + opts + '</select>';
+  return '<label class="f" style="grid-column:1/-1"><span>Birthday</span><div class="bday">' +
+    sel('bd_m', 'Month', MONTHS.map((x, k) => opt(k + 1, x.slice(0, 3), mo === k + 1)).join('')) +
+    sel('bd_d', 'Day', Array.from({ length: 31 }, (_, k) => opt(k + 1, k + 1, d === k + 1)).join('')) +
+    sel('bd_y', 'Year (optional)', Array.from({ length: yNow - 1920 + 1 }, (_, k) => yNow - k).map(x => opt(x, x, y === x)).join('')) +
+    '</div><small class="muted" style="font-size:14px">The birthday discount is offered from 7 days before. Leave the year empty if you don\'t know it.</small></label>';
+}
+function bdayValue(o) { const m = +o.bd_m, d = +o.bd_d; if (!m || !d) return ''; return (o.bd_y ? String(o.bd_y) : '0000') + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0'); }
+// Days that don't exist in the chosen month (31 April, 30 February) are greyed out.
+function bdayWire(f) { const fix = () => { const m = +f.bd_m.value, y = +f.bd_y.value || 2000, max = m ? new Date(y, m, 0).getDate() : 31;
+  [...f.bd_d.options].forEach(o => { if (o.value) o.disabled = +o.value > max; }); if (+f.bd_d.value > max) f.bd_d.value = String(max); };
+  f.bd_m.onchange = fix; f.bd_y.onchange = fix; fix(); }
 function birthdaySoon(c, dateStr) { if (!c || !c.birthday) return false; const t = new Date(String(dateStr || today()).slice(0, 10) + 'T12:00:00'); const [m, d] = c.birthday.slice(5).split('-').map(Number);
   for (const y of [t.getFullYear() - 1, t.getFullYear(), t.getFullYear() + 1]) { const b = new Date(y, m - 1, d, 23, 59), a = addDays(new Date(y, m - 1, d), -DISC_LEAD); if (t >= a && t <= b) return true; } return false; }
 // Which customer discount fits this customer on this date (birthday first, then valued).
@@ -2025,13 +2041,14 @@ VIEWS.customer = {
 function customerDialog(id, after) {
   const isNew = !id, c = isNew ? { id: uid('c'), name: '', phone: '', birthday: '', valued: false, notes: '', deleted: false } : clone(S.customers[id]);
   openDlg('<h2>' + (isNew ? 'New customer' : esc(c.name)) + '</h2><form id="cuF"><div class="fields">' + fld('Name *', 'name="name" required value="' + esc(c.name) + '"') + fld('Phone', 'name="phone" type="tel" value="' + esc(c.phone || '') + '"') +
-    fld('Birthday', 'name="birthday" type="date" value="' + esc(c.birthday || '') + '"', 'the birthday discount is offered from 7 days before') +
+    bdayFields(c.birthday) +
     '<label class="row" style="flex-wrap:nowrap;grid-column:1/-1"><input type="checkbox" name="valued"' + (c.valued ? ' checked' : '') + ' style="width:22px;min-height:22px"> Valued customer (the valued-customer discount is suggested)</label></div>' +
     '<label class="f" style="margin-top:12px"><span>Notes</span><textarea name="notes" rows="3" placeholder="e.g. allergies, delivery address">' + esc(c.notes || '') + '</textarea></label>' +
     '<div class="row dlgact" style="margin-top:18px;justify-content:space-between">' + (isNew ? '<span></span>' : '<button type="button" class="btn" id="cuDel">Delete</button>') + '<div class="row"><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Save</button></div></div></form>', () => {
+      bdayWire($('#cuF'));
       $('#cuF').onsubmit = e => { e.preventDefault(); const o = Object.fromEntries(new FormData(e.target)); const nm = o.name.trim(); if (!nm) return toast('Enter a name', 1);
         const dup = custByName(nm); if (dup && dup.id !== c.id) return toast('There is already a customer called ' + nm, 1);
-        const was = c.name; Object.assign(c, { name: nm, phone: (o.phone || '').trim(), birthday: o.birthday || '', valued: !!o.valued, notes: (o.notes || '').trim(), modified: new Date().toISOString() }); if (isNew) c.created = c.modified;
+        const was = c.name; Object.assign(c, { name: nm, phone: (o.phone || '').trim(), birthday: bdayValue(o), valued: !!o.valued, notes: (o.notes || '').trim(), modified: new Date().toISOString() }); if (isNew) c.created = c.modified;
         if (was && was !== nm) Object.values(S.orders || {}).forEach(x => { if (x.customerId === c.id) x.customer = nm; });
         put('customers', c).then(() => { closeDlg(); toast('Saved'); if (after) after(c); else if (isNew) location.hash = '#c-' + c.id; else render(); }); };
       const del = $('#cuDel'); if (del) del.onclick = () => confirmDlg('Delete ' + esc(c.name) + '?', 'Their past orders and receipts stay.', 'Delete', () => put('customers', Object.assign(c, { deleted: true })).then(() => { location.hash = '#customers'; toast('Deleted'); }), true);
