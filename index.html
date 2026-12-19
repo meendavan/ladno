@@ -219,6 +219,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--calc)}
 dialog{border:1px solid var(--glassedge);border-radius:26px;padding:0;max-width:min(720px,94vw);width:100%;background:rgba(251,249,244,.94);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.25)}
 dialog::backdrop{background:rgba(41,45,39,.35);backdrop-filter:blur(3px)}
 .dlg{padding:26px;max-height:86vh;overflow:auto}
+.ins-card h3{margin:0 0 6px;font-size:19px}.ins-card p{margin:6px 0 10px}.ins-big{font-family:var(--display);font-size:clamp(30px,7vw,40px);font-weight:700;color:var(--brand);line-height:1.1;letter-spacing:-.01em}.ins-big small{font-size:16px;font-weight:600;color:var(--muted);margin-left:6px;letter-spacing:0}.ins-card .ilist .it{grid-template-columns:minmax(0,1fr) auto auto}
 .dlgx{position:sticky;top:0;float:right;z-index:3;width:44px;height:44px;margin:-10px -10px 0 12px;border-radius:50%;border:1px solid var(--line2);background:var(--card,#fff);color:var(--ink);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .toast{position:fixed;bottom:calc(100px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:rgba(41,45,39,.92);backdrop-filter:blur(12px);color:#F4F0E7;padding:14px 20px;border-radius:16px;z-index:40;max-width:90vw;font-size:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .toast.err{background:rgba(182,111,82,.95)}
@@ -789,6 +790,37 @@ html.dark .chg.up{color:#FF9A8C;background:rgba(255,120,100,.16)}html.dark .chg.
     }
     return r;
   }
+  /* ---------- insights helpers ---------- */
+  // How much of each ingredient one gram of finished product uses: { ingId: { per: base units per finished gram, unit } }.
+  // Sub-recipes are opened up, so their ingredients count too.
+  function recipeUsage(recipe, ctx, _stack) {
+    ctx = ctx || {}; var recs = ctx.recipes || {}, out = {}, stack = (_stack || []).concat([recipe.id]);
+    var c = calcRecipe(recipe, ctx), fin = num(recipe.finishedWeight);
+    if (!isNum(fin) || fin <= 0) return out;
+    c.lines.forEach(function (l) {
+      if (!l.ok) return;
+      if (l.kind === 'recipe') { var sub = recs[l.refId]; if (!sub || stack.indexOf(sub.id) >= 0 || !isNum(l.weightG)) return;
+        var su = recipeUsage(sub, ctx, stack); Object.keys(su).forEach(function (k) { var o = out[k] || (out[k] = { per: 0, unit: su[k].unit }); o.per += su[k].per * l.weightG / fin; }); return; }
+      if (!isNum(l.baseQty)) return; var o = out[l.refId] || (out[l.refId] = { per: 0, unit: l.baseUnit }); o.per += l.baseQty / fin;
+    });
+    return out;
+  }
+  // The latest price at each shop: [{ supplier, date, perBase, unit }], cheapest first.
+  function shopPrices(ing) {
+    var by = {};
+    purchases(ing).forEach(function (p) { var s = String(p.supplier || '').trim(); if (!s) return; var c = ingredientCost(p); if (!c.ok) return;
+      by[s.toLowerCase()] = { supplier: s, date: p.date || null, perBase: c.costPerBase, unit: c.baseUnit }; });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.perBase - b.perBase; });
+  }
+  // The latest price for each pack size: [{ size (in base units), label, perBase, unit, date }], smallest pack first.
+  function packSizes(ing) {
+    var by = {};
+    purchases(ing).forEach(function (p) { var c = ingredientCost(p); if (!c.ok) return; var k = c.baseUnit + ':' + Math.round(c.baseQty * 1000) / 1000;
+      by[k] = { size: c.baseQty, label: num(p.purchaseQty) + ' ' + p.purchaseUnit, perBase: c.costPerBase, unit: c.baseUnit, date: p.date || null }; });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.size - b.size; });
+  }
+  // With a gross margin m, a discount d (both 0..1) needs this many times the sales to earn the same profit. null when the discount eats the whole margin.
+  function discountVolume(m, d) { if (!isNum(m) || !isNum(d) || d <= 0) return 1; if (d >= m) return null; return m / (m - d); }
   function costDrivers(calc) {
     var items = calc.lines.filter(function (l) { return l.ok && l.cost > 0; }).map(function (l) { return { name: l.name, cost: l.cost }; });
     calc.packLines.forEach(function (p) { if (p.ok && isNum(p.batch) && p.batch > 0) items.push({ name: p.name, cost: p.batch, packaging: true }); });
@@ -961,7 +993,7 @@ html.dark .chg.up{color:#FF9A8C;background:rgba(255,120,100,.16)}html.dark .chg.
     ingredientCost: ingredientCost, priceChange: priceChange, purchases: purchases, purchaseOf: purchaseOf, syncCurrent: syncCurrent, priceSeries: priceSeries, priceTrend: priceTrend, consolidateIngredients: consolidateIngredients, nameHasPrice: nameHasPrice, priceImpact: priceImpact, nutritionFor: nutritionFor, itemNutrition: itemNutrition, recipeNutrition: recipeNutrition, addDays: addDays, costCatLabel: costCatLabel, calcRecipe: calcRecipe,
     marginToMarkup: marginToMarkup, markupToMargin: markupToMargin, validatePct: validatePct, priceFromCost: priceFromCost,
     analyzePrice: analyzePrice, roundPrice: roundPrice, priceRecipe: priceRecipe, scenarioTable: scenarioTable,
-    sensitivity: sensitivity, costDrivers: costDrivers, assess: assess, saleFigures: saleFigures, aggregateSales: aggregateSales, applyUpdate: applyUpdate, priceHistory: priceHistory
+    sensitivity: sensitivity, recipeUsage: recipeUsage, shopPrices: shopPrices, packSizes: packSizes, discountVolume: discountVolume, costDrivers: costDrivers, assess: assess, saleFigures: saleFigures, aggregateSales: aggregateSales, applyUpdate: applyUpdate, priceHistory: priceHistory
   };
 });
 </script>
@@ -1251,6 +1283,20 @@ html.dark .chg.up{color:#FF9A8C;background:rgba(255,120,100,.16)}html.dark .chg.
     var ph = E.priceHistory(dI.a);
     t('Price history: ₽100/kg → ₽120/kg is +20 %', ph[1].change, 0.2);
     t('Price history: first purchase has no change', ph[0].change, null);
+    // Insights helpers
+    var xI = { fl: { id: 'fl', name: 'Flour', history: [{ date: '2026-08-16', purchaseQty: 1, purchaseUnit: 'kg', purchasePrice: 100, supplier: 'Lenta' }, { date: '2026-09-01', purchaseQty: 5, purchaseUnit: 'kg', purchasePrice: 400, supplier: 'Metro' }, { date: '2026-10-01', purchaseQty: 1, purchaseUnit: 'kg', purchasePrice: 110, supplier: 'lenta' }] },
+      bu: { id: 'bu', name: 'Butter', history: [{ date: '2026-10-01', purchaseQty: 200, purchaseUnit: 'g', purchasePrice: 200 }] } };
+    var xR = { dough: { id: 'dough', name: 'Dough', finishedWeight: 1000, lines: [{ kind: 'ingredient', refId: 'fl', qty: 800, unit: 'g' }, { kind: 'ingredient', refId: 'bu', qty: 200, unit: 'g' }] },
+      pie: { id: 'pie', name: 'Pie', finishedWeight: 1000, lines: [{ kind: 'recipe', refId: 'dough', qty: 500, unit: 'g' }, { kind: 'ingredient', refId: 'bu', qty: 100, unit: 'g' }] } };
+    var xu = E.recipeUsage(xR.pie, { ingredients: xI, recipes: xR });
+    t('Usage: sub-recipe ingredients are counted (flour 0.4 g per g of pie)', Math.round(xu.fl.per * 1000) / 1000, 0.4);
+    t('Usage: butter from the pie and its dough (0.2 g per g)', Math.round(xu.bu.per * 1000) / 1000, 0.2);
+    var xs = E.shopPrices(xI.fl);
+    t('Shops: one entry per shop, latest price, cheapest first', xs.map(function (x) { return x.supplier + ' ' + Math.round(x.perBase * 1000); }).join(', '), 'Metro 80, lenta 110');
+    var xp = E.packSizes(xI.fl);
+    t('Pack sizes: 1 kg vs 5 kg, latest price each', xp.map(function (x) { return x.size + ':' + Math.round(x.perBase * 1000); }).join(' '), '1000:110 5000:80');
+    t('Discount: 10 % off at 60 % margin needs 20 % more sales', Math.round(E.discountVolume(0.6, 0.1) * 100) / 100, 1.2);
+    t('Discount: bigger than the margin can never pay back', E.discountVolume(0.3, 0.3), null);
     var oI = { a: { id: 'a', name: 'A', history: [{ date: '2026-12-19', purchaseQty: 500, purchaseUnit: 'g', purchasePrice: 60 }] }, b: { id: 'b', name: 'B', history: [{ date: '2026-08-16', purchaseQty: 1, purchaseUnit: 'kg', purchasePrice: 90 }, { date: '2026-12-19', purchaseQty: 1, purchaseUnit: 'kg', purchasePrice: 99 }] } };
     var oF = { ops: [{ op: 'oldPurchase', id: 'a', names: ['A'], purchase: { date: '2026-08-16', purchaseQty: 1000, purchaseUnit: 'g', purchasePrice: 100, supplier: 'Shop' } }, { op: 'oldPurchase', id: 'b', names: ['B'], purchase: { date: '2026-08-16', purchaseQty: 1, purchaseUnit: 'kg', purchasePrice: 85 } }, { op: 'oldPurchase', id: 'zz', names: ['Gone'], purchase: { date: '2026-08-16', purchaseQty: 1, purchaseUnit: 'kg', purchasePrice: 1 } }] };
     var oRep = E.applyUpdate({ ingredients: oI, recipes: {} }, oF, { now: '2026-12-19T10:00:00Z' });
@@ -2812,6 +2858,80 @@ VIEWS.pricing = {
 
 /* ================= ANALYSIS ================= */
 const AN = { shock: 10 };
+/* ---------- Insights: things worth knowing, worked out from sales, purchases, shops and customers ---------- */
+const qtyHuman = (v, u) => u === 'pcs' ? nf(0, 0).format(v) + ' pcs' : v >= 1000 ? nf(1, 1).format(v / 1000) + (u === 'ml' ? ' l' : ' kg') : nf(0, 0).format(v) + ' ' + u;
+const perHuman = (v, u) => u === 'pcs' ? rub(v) + ' each' : rub(v * 1000, 0) + (u === 'ml' ? ' per litre' : ' per kg');
+function insightCards() {
+  const T = today(), recs = S.rec, allSales = live(S.sales).filter(s => s.date);
+  const cut = ymd(addDays(new Date(T + 'T12:00:00'), -91));
+  let win = allSales.filter(s => s.date >= cut); const recent = win.length >= 5; if (!recent) win = allSales;
+  const ds = win.map(s => s.date).sort(), days = ds.length ? Math.max(30, (new Date(recent ? T : ds[ds.length - 1]) - new Date(recent ? cut : ds[0])) / 864e5) : 30, months = days / 30.4;
+  const period = recent ? 'the last 3 months' : ds.length ? fdate(ds[0]) + ' to ' + fdate(ds[ds.length - 1]) : '';
+  const cards = [], card = (title, big, text, list, foot) => cards.push('<div class="card ins-card"><h3>' + title + '</h3>' + (big ? '<div class="ins-big">' + big + '</div>' : '') + '<p>' + text + '</p>' + (list && list.length ? '<div class="ilist small">' + list.map(x => '<div class="it"><span>' + x[0] + '</span><span class="q">' + (x[1] || '') + '</span><span class="c">' + (x[2] || '') + '</span></div>').join('') + '</div>' : '') + (foot ? '<p class="small muted" style="margin-bottom:0">' + foot + '</p>' : '') + '</div>');
+  // Ingredient use per month, from what was actually sold
+  const use = {}, usageOf = {};
+  win.forEach(s => { const r = recs[s.recipeId]; if (!r || !(num(s.weightG) > 0)) return; const u = usageOf[r.id] || (usageOf[r.id] = E.recipeUsage(r, ctx()));
+    Object.keys(u).forEach(k => { const o = use[k] || (use[k] = { q: 0, unit: u[k].unit }); o.q += u[k].per * num(s.weightG); }); });
+  const spend = Object.keys(use).map(k => { const i = S.ing[k], c = i && E.ingredientCost(i); return i && !i.deleted && c && c.ok && c.baseUnit === use[k].unit ? { i, q: use[k].q / months, unit: use[k].unit, rub: use[k].q / months * c.effectiveCostPerBase, c } : null; }).filter(x => x && x.rub > 0).sort((a, b) => b.rub - a.rub);
+  const food = spend.filter(x => x.i.kind !== 'packaging'), foodTot = food.reduce((t, x) => t + x.rub, 0);
+  // 1. Few ingredients, most of the money
+  if (food.length >= 5 && foodTot > 0) { const top = food.slice(0, 3), topT = top.reduce((t, x) => t + x.rub, 0), share = topT / foodTot;
+    card('Three ingredients, most of the money', pct(share, 0), '<b>' + top.map(x => esc(x.i.name)).join(', ') + '</b> are ' + pct(share, 0) + ' of all you spend on ingredients (about ' + rub(foodTot, 0) + ' a month). A 10 % better price on just these three saves ' + rub(topT * 0.1, 0) + ' a month' + (topT > foodTot - topT ? ', more than 10 % off all the other ' + (food.length - 3) + ' ingredients put together' : '') + '. Hunt for deals on these first.',
+      food.slice(0, 6).map(x => [esc(x.i.name), qtyHuman(x.q, x.unit) + ' a month', rub(x.rub, 0)]), 'Worked out from what you sold in ' + period + '.'); }
+  // 2. Cheapest shop
+  const sav = spend.map(x => { const sp = E.shopPrices(x.i).filter(p => p.unit === x.unit); if (sp.length < 2) return null; const cur = x.c.costPerBase, lo = sp[0];
+    if (!(cur > lo.perBase * 1.03)) return null; return { x, lo, cur, save: (cur - lo.perBase) * x.q / (1 - x.c.wastage) }; }).filter(Boolean).sort((a, b) => b.save - a.save);
+  if (sav.length) { const tot = sav.reduce((t, s) => t + s.save, 0);
+    card('Same product, cheaper shop', rub(tot, 0) + '<small> a month</small>', 'You have bought these for less at another shop. Buying them there again would save about <b>' + rub(tot, 0) + ' a month</b>, ' + rub(tot * 12, 0) + ' a year.',
+      sav.slice(0, 6).map(s => [esc(s.x.i.name) + '<br><span class="muted">' + esc(s.lo.supplier) + ', ' + perHuman(s.lo.perBase, s.lo.unit) + (s.lo.date ? ', ' + fdate(s.lo.date) : '') + ' (now ' + perHuman(s.cur, s.lo.unit) + ')</span>', '', '−' + rub(s.save, 0)]), 'Compared with what you pay now. Prices at a shop may have changed since you last bought there.'); }
+  // 3. Bigger packs
+  const packs = live(S.ing).map(i => { const ps = E.packSizes(i); if (ps.length < 2) return null; const sm = ps[0], bg = ps[ps.length - 1]; if (sm.unit !== bg.unit || !(bg.size > sm.size)) return null;
+    const cut2 = 1 - bg.perBase / sm.perBase; return cut2 >= 0.1 ? { i, sm, bg, cut2 } : null; }).filter(Boolean).sort((a, b) => b.cut2 - a.cut2);
+  if (packs.length) card('Bigger packs, lower price', 'up to ' + pct(packs[0].cut2, 0) + '<small> less</small>', 'For these items the bigger pack you bought cost noticeably less per kilo than the small one. Worth it for anything that keeps well.',
+    packs.slice(0, 6).map(p => [esc(p.i.name) + '<br><span class="muted">' + esc(p.bg.label) + ' instead of ' + esc(p.sm.label) + '</span>', '', '−' + pct(p.cut2, 0)]));
+  // 4. Best seller vs best earner, profit per kilo
+  const byP = E.aggregateSales(win, s => s.recipeId).map(o => Object.assign(o, { name: recs[o.key] ? recs[o.key].name : o.key })).filter(o => o.revenue > 0);
+  if (byP.length >= 2) { const byRev = byP.slice().sort((a, b) => b.revenue - a.revenue), byGP = byP.slice().sort((a, b) => b.grossProfit - a.grossProfit), gpT = byP.reduce((t, o) => t + o.grossProfit, 0);
+    const top3 = byGP.slice(0, 3).reduce((t, o) => t + o.grossProfit, 0) / (gpT || 1);
+    const pk = byP.filter(o => o.weightG > 0).map(o => Object.assign({}, o, { perKg: o.grossProfit / o.weightG * 1000 })).sort((a, b) => b.perKg - a.perKg);
+    const same = byRev[0].key === byGP[0].key;
+    card('What really makes you money', pct(top3, 0) + '<small> of profit from 3 products</small>', (same ? '<b>' + esc(byGP[0].name) + '</b> is both your best seller and your best earner.' : 'Your best seller is <b>' + esc(byRev[0].name) + '</b>, but your best earner is <b>' + esc(byGP[0].name) + '</b>.') + (pk.length >= 2 ? ' Per kilo of food you make, <b>' + esc(pk[0].name) + '</b> earns ' + rub(pk[0].perKg, 0) + ' and <b>' + esc(pk[pk.length - 1].name) + '</b> only ' + rub(pk[pk.length - 1].perKg, 0) + '. When the oven or your time is short, bake the top of this list.' : ''),
+      pk.slice(0, 6).map(o => [esc(o.name), o.count + ' sold', rub(o.perKg, 0) + '/kg']), 'Gross profit per kilo sold, ' + period + '.'); }
+  // 5. Money left on the table
+  const soldItems = {}; win.forEach(s => { soldItems[s.recipeId] = (soldItems[s.recipeId] || 0) + (num(s.items) > 0 ? num(s.items) : 1); });
+  const gaps = Object.keys(soldItems).map(id => { const r = recs[id]; if (!r || r.deleted) return null; const a = analyze(r); if (!a.pr.ok || !a.cur || !isNum(a.pr.finalPortion)) return null;
+    const d = a.pr.finalPortion - a.cur.price; return d > 1 && a.pr.current && a.pr.current.margin < a.pr.targetMargin - S.settings.tolerance ? { r, a, d, m: d * soldItems[id] / months } : null; }).filter(Boolean).sort((a, b) => b.m - a.m);
+  if (gaps.length) { const tot = gaps.reduce((t, x) => t + x.m, 0);
+    card('Money left on the table', rub(tot, 0) + '<small> a month</small>', 'These are selling below the price that gives their target margin at today\'s costs. At the same sales, charging the recommended price would bring in about <b>' + rub(tot, 0) + ' more a month</b>.',
+      gaps.slice(0, 6).map(x => ['<a href="#r-' + esc(x.r.id) + '">' + esc(x.r.name) + '</a>', rub(x.a.cur.price, 0) + ' → ' + rub(x.a.pr.finalPortion, 0), '+' + rub(x.m, 0)]), 'Per month, from your sales in ' + period + '.'); }
+  // 6. What a discount really costs
+  const sold = byP.length ? byP : null, avgM = sold ? sold.reduce((t, o) => t + o.grossProfit, 0) / sold.reduce((t, o) => t + o.revenue, 0) : null;
+  const dPcts = [...new Set(discounts().filter(d => d.on && num(d.pct) > 0).map(d => num(d.pct)))].sort((a, b) => a - b).slice(0, 4);
+  if (isNum(avgM) && avgM > 0 && dPcts.length) { const given = live(S.orders || {}).filter(o => o.date >= (recent ? cut : '') && num(o.discount) > 0).reduce((t, o) => t + num(o.discount), 0);
+    card('What a discount really costs', '', 'Your average margin is ' + pct(avgM, 0) + '. A discount comes straight out of profit, so to earn the same you need to sell more:' + (given > 0 ? ' in ' + period + ' you gave away <b>' + rub(given, 0) + '</b> in discounts.' : ''),
+      dPcts.map(p => { const v = E.discountVolume(avgM, p / 100); return [nf(0, 0).format(p) + ' % off', '', v ? 'sell ' + pct(v - 1, 0) + ' more' : 'never pays back']; }), 'Example: at a ' + pct(avgM, 0) + ' margin, ' + dPcts[dPcts.length - 1] + ' % off means about ' + (E.discountVolume(avgM, dPcts[dPcts.length - 1] / 100) ? pct(E.discountVolume(avgM, dPcts[dPcts.length - 1] / 100) - 1, 0) : 'endless') + ' more orders just to stand still. Keep discounts for occasions that bring new customers.'); }
+  // 7. Costs creeping up
+  const then = ymd(addDays(new Date(T + 'T12:00:00'), -91)), cr = live(recs).filter(r => !r.archived).map(r => { const a = E.calcRecipe(r, Object.assign(ctx(), { asOf: then })), b = E.calcRecipe(r, ctx());
+    return a.ok && b.ok && a.totalBatchCost > 0 ? { r, ch: b.totalBatchCost / a.totalBatchCost - 1 } : null; }).filter(Boolean);
+  if (cr.length >= 2 && cr.some(x => Math.abs(x.ch) > 0.005)) { const avg = cr.reduce((t, x) => t + x.ch, 0) / cr.length; cr.sort((a, b) => b.ch - a.ch);
+    card('Costs over the last 3 months', (avg >= 0 ? '+' : '') + pct(avg, 1), 'On average a batch costs ' + pct(Math.abs(avg), 1) + (avg >= 0 ? ' more' : ' less') + ' to make than 3 months ago (' + fdate(then) + '). Recommended prices already follow; check that the prices you charge did too.',
+      cr.slice(0, 5).map(x => ['<a href="#r-' + esc(x.r.id) + '">' + esc(x.r.name) + '</a>', '', (x.ch >= 0 ? '+' : '') + pct(x.ch, 1)])); }
+  // 8. Best days
+  if (win.length >= 20) { const DN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], wd = DN.map(() => 0); let tr = 0;
+    win.forEach(s => { const f = E.saleFigures(s); if (!f.ok) return; wd[new Date(s.date + 'T12:00:00').getDay()] += f.revenue; tr += f.revenue; });
+    if (tr > 0) { const ord = wd.map((v, k) => ({ k, v })).sort((a, b) => b.v - a.v), two = (ord[0].v + ord[1].v) / tr;
+      card('Your busiest days', pct(two, 0) + '<small> on 2 days</small>', '<b>' + DN[ord[0].k] + '</b> and <b>' + DN[ord[1].k] + '</b> bring ' + pct(two, 0) + ' of your sales. Shop and prepare the day before; post offers then too. Quietest: ' + DN[ord[6].k] + '.',
+        ord.map(o => [DN[o.k], '', pct(o.v / tr, 0)])); } }
+  // 9. Customers
+  const custs = live(S.customers || {}), ords = live(S.orders || {});
+  if (custs.length && ords.length) { const by = {}; ords.forEach(o => { const k = o.customerId || ''; if (!k) return; const x = by[k] || (by[k] = { n: 0, gp: 0, last: '' }); x.n++; x.gp += num(o.total) - num(o.cost); if (o.date > x.last) x.last = o.date; });
+    const quiet = custs.filter(c => by[c.id] && by[c.id].n >= 2 && by[c.id].last < ymd(addDays(new Date(T + 'T12:00:00'), -45))).sort((a, b) => by[b.id].gp - by[a.id].gp);
+    const soon = custs.filter(c => c.birthday && /^\d{4}-\d{2}-\d{2}$/.test(c.birthday)).map(c => { const t = new Date(T + 'T12:00:00'); let d = new Date(t.getFullYear() + c.birthday.slice(4) + 'T12:00:00'); if (d < t) d = new Date((t.getFullYear() + 1) + c.birthday.slice(4) + 'T12:00:00'); return { c, in: Math.round((d - t) / 864e5) }; }).filter(x => x.in <= 21).sort((a, b) => a.in - b.in);
+    const best = custs.filter(c => by[c.id]).sort((a, b) => by[b.id].gp - by[a.id].gp), rep = custs.filter(c => by[c.id] && by[c.id].n >= 2).length, wc = custs.filter(c => by[c.id]).length;
+    const list = quiet.slice(0, 4).map(c => ['<a href="#c-' + esc(c.id) + '">' + esc(c.name) + '</a>', 'last order ' + fdate(by[c.id].last), rub(by[c.id].gp, 0) + ' profit']).concat(soon.slice(0, 4).map(x => ['<a href="#c-' + esc(x.c.id) + '">' + esc(x.c.name) + '</a>', 'birthday ' + (x.in === 0 ? 'today' : 'in ' + x.in + ' day' + (x.in === 1 ? '' : 's')), '🎂']));
+    if (best.length) card('Customers to message', quiet.length + soon.length ? String(quiet.length + soon.length) : '', (wc ? pct(rep / wc, 0) + ' of your customers have ordered more than once. ' : '') + 'Your most profitable customer is <b>' + esc(best[0].name) + '</b> (' + rub(by[best[0].id].gp, 0) + ' profit). ' + (quiet.length ? 'Regulars below have not ordered for over 6 weeks: a friendly message often brings them back.' : '') + (soon.length ? ' Birthdays coming up are a good reason to say hello.' : ''), list); }
+  return cards.length ? '<h2 style="margin:0 0 12px">Things worth knowing</h2><div class="grid g2 ins-grid" style="margin-bottom:18px">' + cards.join('') + '</div>' : '<div class="card" style="margin-bottom:16px"><h2>Things worth knowing</h2><p class="muted">Insights appear here as sales, purchases with shops and dates, and orders build up.</p></div>';
+}
 VIEWS.analytics = {
   render() {
     const A = live(S.rec).filter(r => !r.archived).sort(byName).map(r => analyze(r));
@@ -2820,7 +2940,7 @@ VIEWS.analytics = {
     const byProd = E.aggregateSales(live(S.sales), s => (S.rec[s.recipeId] ? S.rec[s.recipeId].name : s.productName));
     const packShare = ok.filter(a => a.c.packagingPerItem > 0).map(a => ({ a, s: a.c.packagingPerItem / a.pr.costPortion })).sort((x, y) => y.s - x.s);
     return '<div class="top"><div><h1>Insights</h1><p>What to charge if your shopping gets dearer, advice for each recipe, profit per item and actual sales.</p></div><button class="btn" data-act="xlsx">Export to Excel</button></div>' +
-      '<div class="card" style="margin-bottom:16px"><h2>If ingredient and packaging prices rise</h2><div class="row"><label class="f" style="flex:0 1 220px"><span>Price rise, %</span><input id="shock" inputmode="decimal" value="' + esc(AN.shock) + '"></label><p class="small muted" style="flex:1 1 240px">Type how much your shopping goes up. You see the new cost of each item and the selling price that keeps your margin the same as now.</p></div><div id="shockOut"></div></div>' +
+      insightCards() + '<div class="card" style="margin-bottom:16px"><h2>If ingredient and packaging prices rise</h2><div class="row"><label class="f" style="flex:0 1 220px"><span>Price rise, %</span><input id="shock" inputmode="decimal" value="' + esc(AN.shock) + '"></label><p class="small muted" style="flex:1 1 240px">Type how much your shopping goes up. You see the new cost of each item and the selling price that keeps your margin the same as now.</p></div><div id="shockOut"></div></div>' +
       '<div class="card" style="margin-bottom:16px"><h2>Advice by recipe</h2><div id="recs">' + A.map(a => { const sens = a.c.ok && a.pr.ok ? E.sensitivity(a.r, ctx(), 0.1, a.pr.current ? a.pr.current.price : a.pr.finalPortion) : null; const as = E.assess(a.c, a.pr, Object.assign(asOpts(), { sens }));
         return '<details style="border-bottom:1px solid var(--line);padding:8px 0"><summary><span class="row" style="display:inline-flex;gap:10px"><b>' + esc(a.r.name) + '</b>' + levelTag(as.level) + '<span class="muted small">' + esc(as.title) + '</span></span></summary><ul>' + as.points.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' +
           (a.pr.ok && isNum(a.pr.costPortion) ? '<p class="small">Prices for 30 / 40 / 50 / 60 % margin: ' + E.scenarioTable(a.pr.costPortion, [0.3, 0.4, 0.5, 0.6]).map(s => rub(s.price)).join(' / ') + '</p>' : '') + '<a href="#recipe-' + esc(a.r.id) + '">Open recipe</a></details>'; }).join('') + '</div></div>' +
