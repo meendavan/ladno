@@ -259,6 +259,36 @@ html.dark .chg.up{color:#FF9A8C;background:rgba(255,120,100,.16)}html.dark .chg.
 @media(max-width:600px){main{padding-top:20px}.card{padding:18px;border-radius:22px}table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:12px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:9em;margin-inline-start:-9.5em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,120px) minmax(0,1fr) auto}
  .brand span{display:none}.lines thead{display:none}.lines,.lines tbody{display:block}.lines tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--line)}.lines td{border:0;padding:0!important;width:auto!important;min-width:0!important;text-align:left}.lines td:first-child{grid-column:1/-1}.lines td[data-h]::before{content:attr(data-h);display:block;font-size:13px;color:var(--muted)}.lines td:last-child{grid-column:3;grid-row:2;align-self:end}
  .rcard{padding:16px 16px}.rcard .nm{font-size:18.5px}.rcard .pr b{font-size:20px}.top{margin-bottom:18px}}
+/* ===== responsive: phones, tablets, landscape ===== */
+.ocust{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,170px);gap:12px;margin-bottom:14px}
+.back{min-height:44px;margin-bottom:2px}
+.awake{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line2);background:var(--glass);border-radius:999px;padding:0 16px;min-height:44px;font-weight:600;font-size:15px;color:var(--muted);margin:0 0 16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.awake .dot{width:10px;height:10px;border-radius:50%;background:var(--stone);flex:none}
+.awake[aria-pressed=true]{color:var(--brand);border-color:rgba(69,85,65,.35);background:rgba(69,85,65,.08)}
+.awake[aria-pressed=true] .dot{background:var(--botanical);box-shadow:0 0 0 4px rgba(69,85,65,.18)}
+/* touch screens: no hover lift, lighter effects so older tablets stay smooth */
+@media(hover:none){.rcard:hover{box-shadow:var(--shadow)}tr.click:hover td{background:none}.card,.rcard,.kpi,.tile,.rblock{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.card{background:rgba(255,255,255,.74)}html.dark .card{background:rgba(38,43,36,.92)}}
+@media(max-width:400px){.ocust{grid-template-columns:1fr}th,td{padding-left:6px;padding-right:6px}.card{padding:16px}.tile{padding:11px 12px}.tile b{font-size:18px}.tiles{gap:8px}.tile b{white-space:normal}.ilist .it{gap:10px}.ilist .it .q{white-space:normal;text-align:right}.ilist .it>span:first-child{hyphens:auto;overflow-wrap:break-word}}
+/* tablets: bigger tab bar labels, wider pages */
+@media(min-width:700px){.tabbar{padding-top:6px}.tabbar a{max-width:150px;flex-direction:row;justify-content:center;gap:8px;font-size:16px;padding:10px 6px;min-height:52px}.tabbar a svg{width:24px;height:24px}}
+@media(min-width:1000px){
+ .narrow.owide,.narrow.rwide{max-width:1100px}
+ .ocols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
+ .ocols .opick .card{margin-bottom:0!important}
+ .ocols .oside #oLines .sec{margin-top:0}
+ .ocols .oside .empty{padding:28px 16px}
+ .ocust{max-width:none}
+ .rcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+ .rcols .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* phones and small tablets held sideways: give the content the height */
+@media(max-height:520px) and (orientation:landscape){
+ .headin{padding:6px 16px}.brand img{width:34px;height:34px}.brand{font-size:17px}.gear{width:38px;height:38px}.gear svg{width:20px;height:20px}
+ .tabbar{padding:4px 10px calc(4px + env(safe-area-inset-bottom))}.tabbar a{flex-direction:row;justify-content:center;gap:6px;padding:6px;min-height:40px;font-size:14px}.tabbar a svg{width:20px;height:20px}
+ main{padding-top:14px;padding-bottom:calc(80px + env(safe-area-inset-bottom))}.guest main{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+ #cta{bottom:calc(58px + env(safe-area-inset-bottom));min-height:44px}.toast{bottom:calc(64px + env(safe-area-inset-bottom))}
+ .dlg{max-height:92vh;padding:20px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -1256,9 +1286,139 @@ function idbOpen() {
   });
 }
 const idbReq = (mode, fn) => new Promise((ok, no) => { const tx = idb.transaction(IDB.store, mode); const q = fn(tx.objectStore(IDB.store)); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => no(tx.error); tx.onabort = () => no(tx.error); });
-const snapshot = () => ({ ing: S.ing, rec: S.rec, sales: S.sales, orders: S.orders, customers: S.customers, settings: S.settings, savedAt: new Date().toISOString() });
-function applySnapshot(o) { o = o || {}; S.ing = o.ing || {}; S.rec = o.rec || {}; S.sales = o.sales || {}; S.orders = o.orders || {}; S.customers = o.customers || {}; S.settings = Object.assign(clone(DEFAULTS), o.settings || {}); S.savedAt = o.savedAt || null; }
+const snapshot = () => ({ ing: S.ing, rec: S.rec, sales: S.sales, orders: S.orders, customers: S.customers, settings: S.settings, savedAt: new Date().toISOString(), sync: syncMeta() });
+function applySnapshot(o) { o = o || {}; S.ing = o.ing || {}; S.rec = o.rec || {}; S.sales = o.sales || {}; S.orders = o.orders || {}; S.customers = o.customers || {}; S.settings = Object.assign(clone(DEFAULTS), o.settings || {}); S.savedAt = o.savedAt || null; syncLoad(o.sync); }
 let saveChain = Promise.resolve(), saveTimer = null, saveWaiters = [];
+/* ================= cloud sync (Supabase): the owner's phone and tablet share one copy ================= */
+// The project URL and publishable key are public by design: the database only lets a signed-in owner
+// read or write her own rows (row-level security). Empty values = no cloud, the app keeps data on this device only.
+const CLOUD = { url: 'https://tumaewdhjtefxgzekbbt.supabase.co', key: 'sb_publishable_-xAU4a2sO6QELMZRNuiOpQ__EH5BfdE' };
+const cloudOn = () => !!(CLOUD.url && CLOUD.key);
+const SYNC_KINDS = ['ing', 'rec', 'sales', 'orders', 'customers'];
+const CSESS = 'ladno-cloud-session';
+// Database times carry microseconds and +00:00; compare times as numbers, never as text.
+const tms = t => t ? Date.parse(String(t).replace(/(\.\d{3})\d+/, '$1')) : 0;
+// state: off | idle | syncing | offline | signin | error
+const CS = { state: 'off', err: null, dirty: {}, cur: {}, cursor: null, uid: null, lastSync: null, busy: false, again: false, timer: null, first: false };
+const cloudSession = () => { try { return JSON.parse(localStorage.getItem(CSESS) || 'null'); } catch (e) { return null; } };
+const cloudEmail = () => { const s = cloudSession(); return s && s.user && s.user.email || ''; };
+function cloudSave(s) { try { s ? localStorage.setItem(CSESS, JSON.stringify(s)) : localStorage.removeItem(CSESS); } catch (e) {} }
+class CloudErr extends Error { constructor(m, kind) { super(m); this.kind = kind; } }
+async function cloudFetch(path, opt) {
+  opt = opt || {}; let r;
+  try { r = await fetch(CLOUD.url.replace(/\/$/, '') + path, Object.assign({}, opt, { headers: Object.assign({ apikey: CLOUD.key, 'Content-Type': 'application/json' }, opt.headers || {}) })); }
+  catch (e) { throw new CloudErr('No internet connection', 'offline'); }
+  const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
+  if (!r.ok) { const m = j && (j.msg || j.message || j.error_description || j.error) || ('HTTP ' + r.status); throw new CloudErr(String(m), r.status === 401 || r.status === 403 ? 'auth' : r.status === 400 && /refresh|grant/i.test(path + m) ? 'auth' : 'server'); }
+  return j;
+}
+const keep = j => ({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), user: { id: j.user && j.user.id, email: j.user && j.user.email } });
+async function cloudSignIn(email, password) {
+  const j = await cloudFetch('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
+  cloudSave(keep(j)); return j;
+}
+async function cloudToken() {
+  const s = cloudSession(); if (!s) throw new CloudErr('Not signed in', 'auth');
+  if (s.expires_at - 90 > Date.now() / 1000) return s.access_token;
+  let j; try { j = await cloudFetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: s.refresh_token }) }); }
+  catch (e) { if (e.kind === 'auth' || e.kind === 'server') { cloudSave(null); throw new CloudErr('Please sign in again', 'auth'); } throw e; }
+  const n = keep(j); if (!n.user.id) n.user = s.user; cloudSave(n); return n.access_token;
+}
+async function cloudSignOut() { try { const t = await cloudToken(); await cloudFetch('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }); } catch (e) {} cloudSave(null); }
+async function cloudPassword(pw) { const t = await cloudToken(); await cloudFetch('/auth/v1/user', { method: 'PUT', headers: { Authorization: 'Bearer ' + t }, body: JSON.stringify({ password: pw }) }); }
+
+// ---- what changed on this device since the last look: compare each record with how it looked then ----
+const recOf = k => { const [kind, id] = [k.slice(0, k.indexOf('/')), k.slice(k.indexOf('/') + 1)]; return kind === 'settings' ? S.settings : (S[kind] || {})[id]; };
+function eachRecord(fn) { SYNC_KINDS.forEach(kind => Object.keys(S[kind] || {}).forEach(id => fn(kind + '/' + id, S[kind][id]))); fn('settings/main', S.settings); }
+function syncBaseline() { CS.cur = {}; eachRecord((k, v) => CS.cur[k] = JSON.stringify(v)); }
+function syncTrack() {
+  if (!cloudOn() || S.mode === 'demo') return 0; const now = new Date().toISOString(), seen = {}; let n = 0;
+  eachRecord((k, v) => { seen[k] = 1; const j = JSON.stringify(v); if (CS.cur[k] !== j) { CS.cur[k] = j; CS.dirty[k] = now; n++; } });
+  Object.keys(CS.cur).forEach(k => { if (!seen[k]) { delete CS.cur[k]; CS.dirty[k] = now; n++; } });
+  return n;
+}
+// Saved inside the same snapshot as the data, so a change can never be saved without its "still to send" mark.
+const syncMeta = () => cloudOn() ? { dirty: CS.dirty, cursor: CS.cursor, uid: CS.uid, lastSync: CS.lastSync } : undefined;
+function syncLoad(m) { m = m || {}; CS.dirty = m.dirty || {}; CS.cursor = m.cursor || null; CS.uid = m.uid || null; CS.lastSync = m.lastSync || null; syncBaseline(); }
+
+// ---- one round: send what changed here, then fetch what changed elsewhere ----
+function syncSoon(ms) { if (!cloudOn() || ROLE !== 'owner' || S.mode === 'demo' || !cloudSession()) return; clearTimeout(CS.timer); CS.timer = setTimeout(syncNow, ms === undefined ? 1500 : ms); }
+async function syncNow() {
+  if (!cloudOn() || ROLE !== 'owner' || S.mode === 'demo' || S.mode === 'loading') return;
+  if (!cloudSession()) { CS.state = 'signin'; syncBadge(); return; }
+  if (CS.busy) { CS.again = true; return; }
+  CS.busy = true; CS.again = false; const was = CS.state; CS.state = 'syncing'; syncBadge();
+  try {
+    const token = await cloudToken(), uid = cloudSession().user.id, H = { Authorization: 'Bearer ' + token };
+    if (CS.uid !== uid) await firstSync(uid, H);
+    let changed = false;
+    // 1. send
+    const keys = Object.keys(CS.dirty);
+    for (let i = 0; i < keys.length; i += 200) {
+      const part = keys.slice(i, i + 200), sent = {};
+      const rows = part.map(k => { const v = recOf(k), at = CS.dirty[k]; sent[k] = at; const p = k.indexOf('/');
+        return { owner: uid, kind: k.slice(0, p), id: k.slice(p + 1), data: v === undefined ? null : v, deleted: v === undefined, edited_at: at }; });
+      await cloudFetch('/rest/v1/ladno_records?on_conflict=owner,kind,id', { method: 'POST', headers: Object.assign({ Prefer: 'resolution=merge-duplicates,return=minimal' }, H), body: JSON.stringify(rows) });
+      part.forEach(k => { if (CS.dirty[k] === sent[k]) delete CS.dirty[k]; });
+    }
+    // 2. fetch (a few seconds of overlap: applying a row twice does no harm)
+    const since = CS.cursor ? new Date(tms(CS.cursor) - 5000).toISOString() : null, cur0 = CS.cursor;
+    for (let off = 0; ; off += 1000) {
+      const rows = await cloudFetch('/rest/v1/ladno_records?select=kind,id,data,deleted,edited_at,updated_at&order=updated_at.asc,kind.asc,id.asc&limit=1000&offset=' + off + (since ? '&updated_at=gt.' + encodeURIComponent(since) : ''), { headers: H });
+      rows.forEach(r => { if (applyRow(r)) changed = true; if (tms(r.updated_at) > tms(CS.cursor)) CS.cursor = r.updated_at; });
+      if (rows.length < 1000) break;
+    }
+    CS.lastSync = new Date().toISOString(); CS.state = 'idle'; CS.err = null;
+    if (changed || keys.length || CS.cursor !== cur0) await persist();
+    if (changed) schedule();
+  } catch (e) {
+    CS.err = e.message; CS.state = e.kind === 'offline' ? 'offline' : e.kind === 'auth' ? 'signin' : 'error';
+    if (CS.state === 'error' && was !== 'error') toast('Sync problem: ' + e.message + '. Your changes are safe on this device.', 1);
+  } finally { CS.busy = false; syncBadge(); if (CS.again || (CS.state === 'idle' && Object.keys(CS.dirty).length)) syncSoon(800); }
+}
+// Returns true when the local copy changed.
+function applyRow(r) {
+  const k = r.kind + '/' + r.id; if (r.kind !== 'settings' && SYNC_KINDS.indexOf(r.kind) < 0) return false;
+  if (CS.dirty[k] && tms(CS.dirty[k]) > tms(r.edited_at)) return false; // edited here more recently: ours goes up next
+  delete CS.dirty[k];
+  if (r.kind === 'settings') { if (r.deleted || !r.data) return false; const n = Object.assign(clone(DEFAULTS), r.data); const j = JSON.stringify(n); if (JSON.stringify(S.settings) === j) { CS.cur[k] = j; return false; } S.settings = n; CS.cur[k] = JSON.stringify(S.settings); return true; }
+  const had = S[r.kind][r.id];
+  if (r.deleted || !r.data) { if (!had) { delete CS.cur[k]; return false; } delete S[r.kind][r.id]; delete CS.cur[k]; return true; }
+  const j = JSON.stringify(r.data); if (had && JSON.stringify(had) === j) { CS.cur[k] = j; return false; }
+  S[r.kind][r.id] = r.data; CS.cur[k] = JSON.stringify(r.data); return true;
+}
+// First time this device syncs with this account: keep a safety copy, take everything from the cloud,
+// and send up whatever only this device has (on Olga's first phone that is all of her data).
+async function firstSync(uid, H) {
+  try { await idbReq('readwrite', st => st.put(backupObj(), 'before-cloud-sync')); } catch (e) { try { localStorage.setItem('ladno-before-cloud-sync', JSON.stringify(backupObj())); } catch (x) {} }
+  if (CS.uid && CS.uid !== uid) { applySnapshot({}); } // a different account signed in here: start clean
+  const rows = []; let off = 0;
+  for (;;) { const p = await cloudFetch('/rest/v1/ladno_records?select=kind,id,data,deleted,edited_at,updated_at&order=updated_at.asc,kind.asc,id.asc&limit=1000&offset=' + off, { headers: H }); rows.push(...p); if (p.length < 1000) break; off += 1000; }
+  const now = new Date().toISOString(), inCloud = {}; CS.dirty = {}; CS.cursor = null;
+  rows.forEach(r => { inCloud[r.kind + '/' + r.id] = 1; applyRow(r); if (tms(r.updated_at) > tms(CS.cursor)) CS.cursor = r.updated_at; });
+  syncBaseline();
+  eachRecord(k => { if (!inCloud[k]) CS.dirty[k] = now; });
+  CS.uid = uid; CS.first = true; await persist(); schedule();
+}
+function syncBadge() { if (typeof storeBadge === 'function') storeBadge(); const g = $('#syncDot'); if (g) g.className = 'syncdot ' + CS.state; }
+function syncText() {
+  const t = CS.lastSync ? new Date(CS.lastSync).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : null, n = Object.keys(CS.dirty).length;
+  switch (CS.state) {
+    case 'syncing': return '<span class="dot"></span>Syncing…';
+    case 'offline': return '<span class="dot warn"></span>Offline. ' + (n ? n + ' change' + (n > 1 ? 's' : '') + ' saved on this device will sync when the internet is back.' : 'Everything is saved on this device.');
+    case 'signin': return '<span class="dot warn"></span>Sign in again to keep your devices in sync. Your changes are safe on this device.';
+    case 'error': return '<span class="dot warn"></span>Sync problem: ' + esc(CS.err || '') + '. Your changes are safe on this device and will be sent on the next try.';
+    default: return '<span class="dot ok"></span>Synced with your other devices' + (t ? ' at ' + t : '') + '.' + (n ? ' ' + n + ' change' + (n > 1 ? 's' : '') + ' waiting.' : '');
+  }
+}
+function syncStart() {
+  if (!cloudOn() || ROLE !== 'owner') return; CS.state = cloudSession() ? 'idle' : 'signin';
+  window.addEventListener('online', () => syncSoon(300));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); });
+  setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine !== false) syncSoon(0); }, 30000);
+  syncSoon(200);
+}
+
 // ---------- Owner sign-in and guest (view-only) mode ----------
 // A convenience lock on this device, not real security: the app has no server.
 const OWNER_HASH = 'f5dbe269b59a6f62d9f01f44f3828d49b65183b3b74261cebae67a6aa4470df8';
@@ -1272,6 +1432,12 @@ function setRole(r) { ROLE = r; try { if (r === 'owner') { localStorage.setItem(
 const credHash = () => { try { return localStorage.getItem('ladno-cred') || OWNER_HASH; } catch (e) { return OWNER_HASH; } };
 const credUser = () => { try { return localStorage.getItem('ladno-user') || 'Olga'; } catch (e) { return 'Olga'; } };
 function credDialog() {
+  if (cloudOn()) return openDlg('<h2>Change password</h2><p class="small muted" style="margin-top:0">For <b>' + esc(cloudEmail()) + '</b>. The new password works on all your devices. Keep it somewhere safe.</p><form id="crF"><div class="fields">' + fld('New password *', 'name="p1" type="password" autocomplete="new-password" required', 'at least 8 characters') + fld('New password again *', 'name="p2" type="password" autocomplete="new-password" required') + '</div>' +
+    '<div class="row dlgact" style="margin-top:18px;justify-content:flex-end"><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Save</button></div></form>', () => {
+      $('#crF').onsubmit = async e => { e.preventDefault(); const f = e.target, p1 = f.p1.value;
+        if (p1.length < 8) return toast('The new password needs at least 8 characters', 1); if (p1 !== f.p2.value) return toast('The two new passwords are different', 1);
+        try { await cloudPassword(p1); } catch (x) { return toast(x.kind === 'offline' ? 'Connect to the internet to change the password' : 'Could not change the password: ' + x.message, 1); }
+        closeDlg(); toast('Password changed. Use it on all your devices.'); }; });
   openDlg('<h2>User name and passcode</h2><p class="small muted" style="margin-top:0">This changes how you sign in on this phone. Keep the new passcode somewhere safe.</p><form id="crF"><div class="fields">' + fld('Current passcode *', 'name="cur" type="password" inputmode="numeric" autocomplete="current-password" required') + fld('New user name *', 'name="u" autocapitalize="off" autocomplete="username" required value="' + esc(credUser()) + '"') + fld('New passcode *', 'name="p1" type="password" autocomplete="new-password" required', 'at least 6 characters') + fld('New passcode again *', 'name="p2" type="password" autocomplete="new-password" required') + '</div>' +
     '<div class="row dlgact" style="margin-top:18px;justify-content:flex-end"><button type="button" class="btn" data-act="dlg-close">Cancel</button><button class="btn pri">Save</button></div></form>', () => {
       $('#crF').onsubmit = async e => { e.preventDefault(); const f = e.target, u = f.u.value.trim(), p1 = f.p1.value.trim();
@@ -1287,27 +1453,32 @@ function roleBadge() { const el = $('#roleBox'); if (el) el.innerHTML = ROLE ===
 function showGate() {
   if ($('#gate')) return; const d = document.createElement('div'); d.id = 'gate';
   d.innerHTML = '<div class="gatebox"><img src="logo.png" alt="LADNO" style="width:120px;height:120px;border-radius:50%;box-shadow:0 6px 24px rgba(41,45,39,.18);display:block;margin:0 auto 18px">' +
-    '<h1 style="text-align:center;font-size:28px">Welcome</h1><p class="muted" style="text-align:center;margin:0 0 22px">Sign in to manage LADNO, or look around as a guest.</p>' +
-    '<form id="gateF"><label class="f"><span>User name</span><input name="u" autocomplete="username" autocapitalize="off" required></label><label class="f" style="margin-top:12px"><span>Passcode</span><input name="p" type="password" inputmode="numeric" autocomplete="current-password" required></label>' +
+    '<h1 style="text-align:center;font-size:28px">Welcome</h1><p class="muted" style="text-align:center;margin:0 0 22px">' + (cloudOn() && ROLE === 'owner' ? 'Sign in once with your email to keep your phone and tablet in sync.' : 'Sign in to manage LADNO, or look around as a guest.') + '</p>' +
+    (cloudOn() ? '<form id="gateF"><label class="f"><span>Email</span><input name="u" type="email" autocomplete="username" autocapitalize="off" required value="' + esc(cloudEmail()) + '"></label><label class="f" style="margin-top:12px"><span>Password</span><input name="p" type="password" autocomplete="current-password" required></label>'
+      : '<form id="gateF"><label class="f"><span>User name</span><input name="u" autocomplete="username" autocapitalize="off" required></label><label class="f" style="margin-top:12px"><span>Passcode</span><input name="p" type="password" inputmode="numeric" autocomplete="current-password" required></label>') +
     '<p id="gateErr" class="small" style="color:var(--terracotta);min-height:1.4em;margin:8px 0"></p><button class="btn pri" style="width:100%;min-height:58px">Sign in</button></form>' +
     '<div class="gateor"><span>or</span></div><button type="button" class="btn" id="gateGuest" style="width:100%;min-height:58px">Explore the demo</button><p class="small muted" style="text-align:center;margin:12px 0 0">See the whole app with sample data. Nothing can be changed.</p>' +
-    (ROLE ? '<button type="button" class="link" id="gateBack" style="display:block;margin:14px auto 0">Cancel</button>' : '') + '</div>';
+    (ROLE ? '<button type="button" class="link" id="gateBack" style="display:block;margin:14px auto 0">' + (ROLE === 'owner' && cloudOn() ? 'Not now, keep working on this device' : 'Cancel') + '</button>' : '') + '</div>';
   document.body.appendChild(d);
   $('#gateF').onsubmit = async e => { e.preventDefault(); const f = e.target, u = f.u.value.trim().toLowerCase(), p = f.p.value.trim();
+    if (cloudOn()) { const b = f.querySelector('button'); b.disabled = true; b.textContent = 'Signing in…'; $('#gateErr').textContent = '';
+      try { await cloudSignIn(u, f.p.value); } catch (x) { b.disabled = false; b.textContent = 'Sign in'; f.p.value = '';
+        $('#gateErr').textContent = x.kind === 'offline' ? 'No internet connection. Connect to the internet to sign in.' : /invalid|credentials/i.test(x.message) ? 'Email or password is not right.' : /confirm/i.test(x.message) ? 'This email is not confirmed yet.' : 'Could not sign in: ' + x.message; return; }
+      if (ROLE === 'owner') location.reload(); else setRole('owner'); return; }
     let ok = false; try { ok = (await sha256('ladno|' + u + '|' + p)) === credHash(); } catch (x) { $('#gateErr').textContent = 'Sign-in needs the app opened from its https link.'; return; }
     if (!ok) { $('#gateErr').textContent = 'User name or passcode is not right.'; f.p.value = ''; f.p.focus(); return; }
     setRole('owner'); };
   $('#gateGuest').onclick = () => setRole('guest');
-  const bk = $('#gateBack'); if (bk) bk.onclick = () => d.remove();
+  const bk = $('#gateBack'); if (bk) bk.onclick = () => { try { sessionStorage.setItem('ladno-cloud-later', '1'); } catch (e) {} d.remove(); };
 }
 function persist() {
   if (S.mode === 'demo') return Promise.resolve();
   return new Promise((ok, no) => {
     saveWaiters.push({ ok, no }); clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      const w = saveWaiters; saveWaiters = []; const snap = snapshot();
+      const w = saveWaiters; saveWaiters = []; syncTrack(); const snap = snapshot();
       saveChain = saveChain.catch(() => {}).then(() => S.mode === 'idb' ? idbReq('readwrite', st => st.put(snap, IDB.key)) : localStorage.setItem(LS, JSON.stringify(snap)))
-        .then(() => { S.savedAt = snap.savedAt; S.err = null; storeBadge(); w.forEach(x => x.ok()); },
+        .then(() => { S.savedAt = snap.savedAt; S.err = null; storeBadge(); w.forEach(x => x.ok()); if (Object.keys(CS.dirty).length) syncSoon(); },
               e => { S.err = String(e && e.message || e); storeBadge(); toast('Could not save on this device: ' + S.err + '. Download a backup now.', 1); w.forEach(x => x.no(e)); });
     }, 120);
   });
@@ -1328,7 +1499,8 @@ async function initStore() {
   if (!S.settings.purchasesV2 || Object.values(S.ing).some(i => !i.deleted && (i.group || E.nameHasPrice(i.name)))) await migratePurchases();
   if (!S.settings.wholeV1) await migrateWhole();
   await renameSyrniki();
-  storeBadge(); document.documentElement.classList.toggle('guest', ROLE === 'guest'); roleBadge(); render(); if (!ROLE) showGate();
+  syncStart(); storeBadge(); document.documentElement.classList.toggle('guest', ROLE === 'guest'); roleBadge(); render(); if (!ROLE) showGate();
+  else if (cloudOn() && ROLE === 'owner' && !cloudSession()) { let skip = false; try { skip = !!sessionStorage.getItem('ladno-cloud-later'); } catch (e) {} if (!skip) showGate(); }
 }
 // Built-in starting data: the 16 recipes from the original sheet, corrected. Only ever adds records that are missing.
 // One-time update for devices that loaded the first version: original recipe names become English.
@@ -1380,6 +1552,7 @@ async function loadSeed(manual) {
 }
 function storeBadge() {
   const el = $('#store'); if (!el) return; let h;
+  if (!S.err && S.mode !== 'loading' && cloudOn() && ROLE === 'owner') { el.innerHTML = syncText(); return; }
   if (S.err) h = '<span class="dot warn"></span>Saving failed on this device (' + esc(S.err) + '). Download a backup.';
   else if (S.mode === 'loading') h = '<span class="dot"></span>Opening on-device storage…';
   else h = '<span class="dot ok"></span>Saved on this device only. Nothing is sent to the cloud.' + (S.persisted === false ? '<br><span class="small">The browser may clear storage when space is low: install the app and keep backups.</span>' : '');
@@ -1437,6 +1610,19 @@ const effMargin = a => a.pr.ok ? (a.pr.current ? a.pr.current.margin : a.pr.actu
 const effMarkup = a => a.pr.ok ? (a.pr.current ? a.pr.current.markup : a.pr.actualMarkup) : null;
 function usage(ingId) { return live(S.rec).filter(r => (r.lines || []).some(l => l.kind !== 'recipe' && l.refId === ingId) || (r.packaging || []).some(p => p.refId === ingId)); }
 
+/* ================= keep the screen on while a recipe is open (tablet in the kitchen) ================= */
+let wakeLock = null;
+const wakePref = () => { try { return localStorage.getItem('ladno-awake') !== '0'; } catch (e) { return true; } };
+const wakeOK = () => 'wakeLock' in navigator;
+function awakeBtn() { if (!wakeOK()) return ''; const on = wakePref();
+  return '<button type="button" class="awake" data-act="awake" aria-pressed="' + on + '"><span class="dot"></span>' + (on ? 'Screen stays on while this recipe is open' : 'Keep the screen on while baking') + '</button>'; }
+async function syncWake() {
+  const want = view === 'rview' && wakePref() && document.visibilityState === 'visible' && wakeOK();
+  if (want && !wakeLock) { try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch (e) { wakeLock = null; } }
+  else if (!want && wakeLock) { const w = wakeLock; wakeLock = null; try { await w.release(); } catch (e) {} }
+}
+document.addEventListener('visibilitychange', () => { syncWake(); });
+
 /* ================= routing & rendering ================= */
 let view = 'home', param = null, pendingRender = false, renderQueued = false;
 const VIEWS = {};
@@ -1450,7 +1636,7 @@ function route() {
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === navV));
   $('#gear').classList.toggle('on', view === 'settings' || view === 'audit');
   const on = $('#nav a.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  render(); window.scrollTo(0, 0);
+  render(); window.scrollTo(0, 0); syncWake();
 }
 let lastView = '';
 const daysSinceBackup = () => S.settings.lastBackup ? Math.floor((Date.now() - Date.parse(S.settings.lastBackup)) / 864e5) : null;
@@ -1796,10 +1982,10 @@ const nutritionText = (per100, w) => { const f = k => isNum(num(per100[k])) ? nu
 VIEWS.order = {
   render() {
     const o = loadDraft();
-    return '<div class="narrow">' +
-      '<div class="row" style="margin-bottom:14px;flex-wrap:nowrap"><input id="oCust" list="custList" autocomplete="off" placeholder="Customer name (optional)" value="' + esc(o.customer) + '" aria-label="Customer name" style="flex:1"><datalist id="custList">' + liveCust().map(c => '<option value="' + esc(c.name) + '">' + esc(c.phone || '') + '</option>').join('') + '</datalist><input id="oDate" type="date" value="' + esc(o.date) + '" aria-label="Order date" style="max-width:170px"></div><div id="oCustInfo"></div>' +
-      '<div class="card" style="margin-bottom:18px"><input id="oQ" type="search" placeholder="Search recipes" value="' + esc(OQ.q) + '" aria-label="Search recipes" style="margin-bottom:14px"><div id="oCats">' + catPills(OQ.cat, false) + '</div><div id="oList"></div></div>' +
-      '<div id="oLines"></div><div id="oTot"></div>' +
+    return '<div class="narrow owide">' +
+      '<div class="ocust"><input id="oCust" list="custList" autocomplete="off" placeholder="Customer name (optional)" value="' + esc(o.customer) + '" aria-label="Customer name" style="flex:1"><datalist id="custList">' + liveCust().map(c => '<option value="' + esc(c.name) + '">' + esc(c.phone || '') + '</option>').join('') + '</datalist><input id="oDate" type="date" value="' + esc(o.date) + '" aria-label="Order date"></div><div id="oCustInfo"></div>' +
+      '<div class="ocols"><div class="opick"><div class="card" style="margin-bottom:18px"><input id="oQ" type="search" placeholder="Search recipes" value="' + esc(OQ.q) + '" aria-label="Search recipes" style="margin-bottom:14px"><div id="oCats">' + catPills(OQ.cat, false) + '</div><div id="oList"></div></div></div>' +
+      '<div class="oside"><div id="oLines"></div><div id="oTot"></div></div></div>' +
       '<div class="card" style="margin-top:18px"><div class="sec" style="margin-top:0">Past orders</div><div id="oPast"></div></div></div>';
   },
   after() {
@@ -2101,17 +2287,18 @@ VIEWS.rview = {
     const ings = c.lines.map(l => { const i = l.kind === 'recipe' ? S.rec[l.refId] : S.ing[l.refId]; const nm = i ? i.name : l.name;
       return '<div class="it"><span>' + esc(nm) + '</span><span class="q">' + qtyf(l.qty, l.unit) + '</span><span class="c">' + (l.ok ? rub(l.cost) : '<span class="tag bad">missing price</span>') + '</span></div>'; }).join('');
     const packs = c.packLines.map(p => '<div class="it"><span>' + esc(p.name) + '</span><span class="q">' + numOut(p.units) + ' per pack</span><span class="c">' + (p.ok ? rub(p.perItem) : '<span class="tag bad">missing</span>') + '</span></div>').join('');
-    return '<div class="narrow"><a class="back" href="#recipes">‹ Recipes</a>' +
+    return '<div class="narrow rwide"><a class="back" href="#recipes">‹ Recipes</a>' +
       '<div class="top" style="margin-bottom:16px"><div><h1>' + esc(r.name) + '</h1><p>' + esc(r.category || 'Uncategorised') + (r.soldWhole ? ' · sold as one whole item' + (c.portionWeightG ? ' (' + g(c.portionWeightG) + ')' : '') : c.portionWeightG ? ' · sold in ' + g(c.portionWeightG) + ' packs' : '') + '</p></div><div class="row"><button type="button" class="btn sm" data-act="nutri" data-id="' + esc(r.id) + '">Nutrition</button><a class="btn sm" href="#pricing" data-act="price-it" data-id="' + esc(r.id) + '">Price it</a><a class="btn sm pri" href="#recipe-' + esc(r.id) + '">Edit</a></div></div>' +
-      (c.ok ? '' : msgs(c.errors, 'err')) +
-      '<div class="sec">Costs</div><div class="tiles">' + tile('Batch cost', rub(c.totalBatchCost)) + tile('Cost per gram', rubg(c.costPerGram)) + tile(r.soldWhole ? 'Cost per item' : 'Cost per pack', rub(c.portionCost)) + tile('Suggested price', pr.ok && isNum(pr.finalPortion) ? rub(pr.finalPortion, 0) : '—', true) + '</div>' +
+      (c.ok ? '' : msgs(c.errors, 'err')) + awakeBtn() +
+      '<div class="rcols"><div class="rmain"><div class="sec">Costs</div><div class="tiles">' + tile('Batch cost', rub(c.totalBatchCost)) + tile('Cost per gram', rubg(c.costPerGram)) + tile(r.soldWhole ? 'Cost per item' : 'Cost per pack', rub(c.portionCost)) + tile('Suggested price', pr.ok && isNum(pr.finalPortion) ? rub(pr.finalPortion, 0) : '—', true) + '</div>' +
       '<p class="small muted" style="margin:-4px 0 18px">' + (r.soldWhole ? '<b>Batch cost</b> is what it costs to make the recipe once. It is sold as one whole item, so one item costs the whole batch.' : '<b>Batch cost</b> is what it costs to make the recipe once. <b>Cost per pack</b> is cost per gram × the pack weight (' + (c.portionWeightG ? g(c.portionWeightG) : 'not set') + '), plus its packaging.') + '</p>' +
       (() => { const n = recNutrition(r); if (!n.ok) return ''; return '<div class="sec">Nutrition per 100 g <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">(estimate)</span></div><div class="tiles">' + tile('Energy', nf(0, 0).format(n.per100.kcal) + ' kcal') + tile('Protein', nf(1, 0).format(n.per100.protein) + ' g') + tile('Fat', nf(1, 0).format(n.per100.fat) + ' g') + tile('Carbs', nf(1, 0).format(n.per100.carbs) + ' g') + '</div>' + (n.missing.length ? '<p class="small muted" style="margin:-6px 0 16px">No data for ' + esc(n.missing.join(', ')) + '.</p>' : ''); })() +
       '<div class="sec">Most recent sale</div>' + (s ? '<div class="tiles">' + tile('Selling weight', g(num(s.weightG))) + tile('Date sold', fdate(s.date)) + tile('Sold for', rub(num(s.price))) + tile('Gross margin', fs && fs.ok ? pct(fs.margin) : '—') + tile('Markup', fs && fs.ok ? pct(fs.markup) : '—') + tile('Gross profit', fs && fs.ok ? rub(fs.grossProfit) : '—') + '</div>' : '<div class="card small muted" style="margin-bottom:16px;padding:16px 18px">No sales recorded yet. Add one on the Sales tab.</div>') +
-      '<div class="card" style="padding:16px 20px"><div class="sec">Ingredients</div><div class="ilist">' + (ings || '<div class="it"><span class="muted">No ingredients yet</span></div>') +
+      '</div><div class="rside"><div class="card" style="padding:16px 20px"><div class="sec">Ingredients</div><div class="ilist">' + (ings || '<div class="it"><span class="muted">No ingredients yet</span></div>') +
         '<div class="it tot"><span>Ingredients total</span><span class="q">' + (c.rawWeightG ? g(c.rawWeightG) : '') + '</span><span class="c">' + rub(c.ingredientCost) + '</span></div></div>' +
-        (packs ? '<div class="sec" style="margin-top:14px">Packaging per pack</div><div class="ilist">' + packs + '</div>' : '') + '</div></div>';
-  }
+        (packs ? '<div class="sec" style="margin-top:14px">Packaging per pack</div><div class="ilist">' + packs + '</div>' : '') + '</div></div></div></div>';
+  },
+  after() { syncWake(); }
 };
 
 /* ================= RECIPE (editor) ================= */
@@ -2245,7 +2432,7 @@ function makeEditor(d, srcId) {
       h += '<div class="msg ' + ({ loss: 'err', below: 'warn', incomplete: 'err' }[as.level] || 'info') + '"><b>' + esc(as.title) + '</b><ul>' + as.points.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
       const drv = c.ok ? E.costDrivers(c).slice(0, 6) : [];
       if (drv.length) h += '<h3 style="margin-top:14px">What drives the cost</h3>' + bars(drv.map(x => ({ l: x.name, v: x.share, t: pct(x.share, 0), c: x.extra || x.packaging ? 'o' : '' })), { max: drv[0].share });
-      if (scen.length) h += '<h3 style="margin-top:14px">Margin scenarios (per item)</h3><table><thead><tr><th>Margin</th><th class="n">Markup</th><th class="n">Price</th><th class="n">Profit</th></tr></thead><tbody>' + scen.map(s => '<tr' + (Math.abs(s.margin - pr.targetMargin) < 1e-9 ? ' style="font-weight:700"' : '') + '><td>' + pct(s.margin, 0) + '</td><td class="n">' + pct(s.markup, 0) + '</td><td class="n">' + rub(s.price) + '</td><td class="n">' + rub(s.grossProfit) + '</td></tr>').join('') + '</tbody></table>';
+      if (scen.length) h += '<h3 style="margin-top:14px">Margin scenarios (per item)</h3><div class="scroll"><table><thead><tr><th>Margin</th><th class="n">Markup</th><th class="n">Price</th><th class="n">Profit</th></tr></thead><tbody>' + scen.map(s => '<tr' + (Math.abs(s.margin - pr.targetMargin) < 1e-9 ? ' style="font-weight:700"' : '') + '><td>' + pct(s.margin, 0) + '</td><td class="n">' + pct(s.markup, 0) + '</td><td class="n">' + rub(s.price) + '</td><td class="n">' + rub(s.grossProfit) + '</td></tr>').join('') + '</tbody></table></div>';
       return h;
     }
   };
@@ -2389,7 +2576,7 @@ function priceChart(i, pack) {
     const ticks = [lo, (lo + hi) / 2, hi].map(v => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="rgba(41,45,39,.10)"/><text x="' + (L - 8) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="11" fill="#646a5f">' + esc(rub(v, v < 10 ? 2 : 0)) + '</text>').join('');
     const xl = [tr.start, tr.end].map((d, k) => '<text x="' + X(d) + '" y="' + (H - 10) + '" text-anchor="' + (k ? 'end' : 'start') + '" font-size="11" fill="#646a5f">' + esc(fdate(d)) + '</text>').join('');
     let pv = null; const dots = pts.filter(p => !p.carried).map(p => { const v = p.cost * mul, col = pv === null || Math.abs(v - pv) < 1e-9 ? '#455541' : v > pv ? '#C43C30' : '#3F7D4A'; pv = v; return { p, col }; }).map(({ p, col }) => '<circle cx="' + X(p.date) + '" cy="' + Y(p.cost * mul) + '" r="5" fill="' + col + '" stroke="#fff" stroke-width="1.5"><title>' + esc(fdate(p.date) + ': ' + rub(p.cost * mul) + ' ' + lab + (p.p && p.p.supplier ? ' · ' + p.p.supplier : '')) + '</title></circle>').join('');
-    h += '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Price ' + lab + ' over ' + rl[2] + '" style="display:block;max-width:100%">' + ticks + xl + '<path d="' + path + '" fill="none" stroke="#455541" stroke-width="2" stroke-linejoin="round"/>' + dots + '</svg>';
+    h += '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Price ' + lab + ' over ' + rl[2] + '" style="display:block;max-width:min(100%,620px);margin:0 auto">' + ticks + xl + '<path d="' + path + '" fill="none" stroke="#455541" stroke-width="2" stroke-linejoin="round"/>' + dots + '</svg>';
   }
   if (tr.enough && isNum(tr.change)) h += '<div class="tiles" style="margin-top:10px">' + ['Change', 'Lowest', 'Highest', 'Now'].map((l, k) => '<div class="tile"><span>' + l + (k ? ' ' + lab : '') + '</span><b>' + [(tr.change > 0 ? '+' : '') + pct(tr.change), rub(tr.min * mul), rub(tr.max * mul), rub(tr.to * mul)][k] + '</b></div>').join('') + '</div>';
   return h + (notes.length ? '<div class="msg warn" style="margin-top:10px"><ul>' + notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></div>' : '');
@@ -2544,7 +2731,7 @@ VIEWS.analytics = {
     const byProd = E.aggregateSales(live(S.sales), s => (S.rec[s.recipeId] ? S.rec[s.recipeId].name : s.productName));
     const packShare = ok.filter(a => a.c.packagingPerItem > 0).map(a => ({ a, s: a.c.packagingPerItem / a.pr.costPortion })).sort((x, y) => y.s - x.s);
     return '<div class="top"><div><h1>Analysis</h1><p>Advice for each recipe, sensitivity to price rises, packaging share and actual sales.</p></div><button class="btn" data-act="xlsx">Export to Excel</button></div>' +
-      '<div class="card" style="margin-bottom:16px"><h2>If ingredient and packaging prices rise</h2><div class="row"><label class="f" style="max-width:220px"><span>Price change, %</span><input id="shock" inputmode="decimal" value="' + esc(AN.shock) + '"></label><p class="small muted" style="flex:1">Every ingredient and packaging price is changed by this amount. Selling prices stay as they are (current, or recommended where none is recorded).</p></div><div id="shockOut"></div></div>' +
+      '<div class="card" style="margin-bottom:16px"><h2>If ingredient and packaging prices rise</h2><div class="row"><label class="f" style="flex:0 1 220px"><span>Price change, %</span><input id="shock" inputmode="decimal" value="' + esc(AN.shock) + '"></label><p class="small muted" style="flex:1 1 240px">Every ingredient and packaging price is changed by this amount. Selling prices stay as they are (current, or recommended where none is recorded).</p></div><div id="shockOut"></div></div>' +
       '<div class="card" style="margin-bottom:16px"><h2>Advice by recipe</h2><div id="recs">' + A.map(a => { const sens = a.c.ok && a.pr.ok ? E.sensitivity(a.r, ctx(), 0.1, a.pr.current ? a.pr.current.price : a.pr.finalPortion) : null; const as = E.assess(a.c, a.pr, Object.assign(asOpts(), { sens }));
         return '<details style="border-bottom:1px solid var(--line);padding:8px 0"><summary><span class="row" style="display:inline-flex;gap:10px"><b>' + esc(a.r.name) + '</b>' + levelTag(as.level) + '<span class="muted small">' + esc(as.title) + '</span></span></summary><ul>' + as.points.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' +
           (a.pr.ok && isNum(a.pr.costPortion) ? '<p class="small">Prices for 30 / 40 / 50 / 60 % margin: ' + E.scenarioTable(a.pr.costPortion, [0.3, 0.4, 0.5, 0.6]).map(s => rub(s.price)).join(' / ') + '</p>' : '') + '<a href="#recipe-' + esc(a.r.id) + '">Open recipe</a></details>'; }).join('') + '</div></div>' +
@@ -2641,11 +2828,11 @@ VIEWS.settings = {
     const st = S.settings, r = st.rounding || {};
     const trash = [].concat(Object.values(S.ing).filter(x => x.deleted).map(x => ['ing', x, x.kind === 'packaging' ? 'Packaging' : 'Ingredient']), Object.values(S.rec).filter(x => x.deleted).map(x => ['rec', x, 'Recipe']), Object.values(S.sales).filter(x => x.deleted).map(x => ['sales', x, 'Sale']));
     return '<div class="top"><div><h1>Settings & backup</h1><p>Defaults, Excel export, backups, the bin and a calculation self-test.</p></div></div><div class="grid g2">' +
-      '<div class="card" style="margin-bottom:16px;grid-column:1/-1"><h2>Account</h2><p style="margin-top:0">' + (canEdit() ? 'Signed in as <b>' + esc(credUser()) + '</b>, the owner: you can change everything.' : 'This is the <b>demo</b> with sample data. Nothing can be changed.') + '</p><div class="row">' + (canEdit() ? '<button type="button" class="btn" id="credBtn">Change user name or passcode</button>' : '') + '<button type="button" class="btn' + (canEdit() ? '' : ' pri') + '" id="roleBtn">' + (canEdit() ? 'Sign out' : 'Sign in as the owner') + '</button></div></div>' +
+      '<div class="card" style="margin-bottom:16px;grid-column:1/-1"><h2>Account</h2><p style="margin-top:0">' + (canEdit() ? (cloudOn() ? (cloudSession() ? 'Signed in as <b>' + esc(cloudEmail()) + '</b>, the owner: you can change everything, and your phone and tablet stay in sync.' : 'You are the owner on this device, but <b>not signed in to sync</b>. Sign in so your other devices get your changes.') : 'Signed in as <b>' + esc(credUser()) + '</b>, the owner: you can change everything.') : 'This is the <b>demo</b> with sample data. Nothing can be changed.') + '</p><div class="row">' + (canEdit() && cloudOn() && !cloudSession() ? '<button type="button" class="btn pri" id="syncIn">Sign in to sync</button>' : '') + (canEdit() && cloudOn() && cloudSession() ? '<button type="button" class="btn" id="syncBtn">Sync now</button>' : '') + (canEdit() && (!cloudOn() || cloudSession()) ? '<button type="button" class="btn" id="credBtn">' + (cloudOn() ? 'Change password' : 'Change user name or passcode') + '</button>' : '') + '<button type="button" class="btn' + (canEdit() ? '' : ' pri') + '" id="roleBtn">' + (canEdit() ? 'Sign out' : 'Sign in as the owner') + '</button></div></div>' +
       '<div class="card" style="margin-bottom:16px;grid-column:1/-1"><h2>Appearance</h2><div class="dlist" role="radiogroup" aria-label="Appearance">' + [['auto', 'Automatic', 'follows your phone\'s setting'], ['light', 'Light', 'always light'], ['dark', 'Dark', 'always dark']].map(([v, t, sub]) => '<label class="drow"><input type="radio" name="theme" value="' + v + '"' + (window.__theme() === v ? ' checked' : '') + '><span class="dname"><b>' + t + '</b><small>' + sub + '</small></span></label>').join('') + '</div></div>' +
-      (() => { const d = daysSinceBackup(), due = backupDue(); return '<div class="card" style="margin-bottom:16px;grid-column:1/-1' + (due ? ';border-color:rgba(182,111,82,.55)' : '') + '"><h2>Weekly backup</h2><p style="margin-top:0">' + (d === null ? 'You have not made a backup on this phone yet.' : 'Last backup: ' + (d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago') + '.') + ' ' + (due ? '<b>Time for this week\'s backup.</b> ' : '') + 'Your data lives only on this phone, so keep a copy once a week: save the file to Files or send it to yourself.</p><button class="btn pri" data-act="backup">Back up now</button></div>'; })() +
+      (() => { const d = daysSinceBackup(), due = backupDue(); return '<div class="card" style="margin-bottom:16px;grid-column:1/-1' + (due ? ';border-color:rgba(182,111,82,.55)' : '') + '"><h2>Weekly backup</h2><p style="margin-top:0">' + (d === null ? 'You have not made a backup on this phone yet.' : 'Last backup: ' + (d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago') + '.') + ' ' + (due ? '<b>Time for this week\'s backup.</b> ' : '') + (cloudOn() ? 'Your data is also kept in your online account, but keep your own copy once a week too: save the file to Files or send it to yourself.' : 'Your data lives only on this phone, so keep a copy once a week: save the file to Files or send it to yourself.') + '</p><button class="btn pri" data-act="backup">Back up now</button></div>'; })() +
       '<div class="card" style="margin-bottom:16px"><h2>Receipts</h2><label class="f"><span>Contact number on receipts</span><input id="bizPhone" value="' + esc(S.settings.businessPhone || PHONE_DEFAULT) + '"></label><p class="small muted">Next receipt number: LADNO-' + String(S.settings.nextReceipt || 1).padStart(4, '0') + '</p></div>' +
-      '<div class="card"><h2>Where your data is</h2><p class="small" id="store"></p><p>Everything is stored <b>only on this device</b>, inside this app\'s storage in the browser. Nothing is uploaded: there is no account and no cloud copy. Another phone or tablet will not see this data unless you move a backup file to it.</p><p class="small muted">' + (S.mode === 'idb' ? 'Storage: IndexedDB.' : 'Storage: localStorage.') + (S.persisted ? ' The browser has granted persistent storage.' : ' Persistent storage was not granted, so the browser may clear it if the device runs low on space.') + (S.savedAt ? ' Last saved ' + esc(new Date(S.savedAt).toLocaleString('en-GB')) + '.' : '') + '</p><p class="msg warn">Uninstalling the app or clearing the browser\'s site data deletes it. Download a backup every week and keep it somewhere safe.</p>' +
+      '<div class="card"><h2>Where your data is</h2><p class="small" id="store"></p>' + (cloudOn() ? '<p>Your data is saved <b>on this device</b> and in <b>your private online account</b>, so your phone and tablet show the same recipes, prices, orders and sales. It works without internet too: changes wait on the device and are sent when you are back online. Only you can see it; the demo never shows it.</p>' : '<p>Everything is stored <b>only on this device</b>, inside this app\'s storage in the browser. Nothing is uploaded: there is no account and no cloud copy. Another phone or tablet will not see this data unless you move a backup file to it.</p>') + '<p class="small muted">' + (S.mode === 'idb' ? 'Storage: IndexedDB.' : 'Storage: localStorage.') + (S.persisted ? ' The browser has granted persistent storage.' : ' Persistent storage was not granted, so the browser may clear it if the device runs low on space.') + (S.savedAt ? ' Last saved ' + esc(new Date(S.savedAt).toLocaleString('en-GB')) + '.' : '') + '</p><p class="msg warn">Uninstalling the app or clearing the browser\'s site data deletes it. Download a backup every week and keep it somewhere safe.</p>' +
       '<div class="row"><button class="btn pri" data-act="backup">Download backup</button><label class="btn">Restore backup<input type="file" accept=".json,application/json" data-restore hidden></label></div></div>' +
       '<div class="card"><h2>Excel export for printing</h2><p>One workbook with a summary, pricing strategies at 30–75 % margin, a costing sheet for every recipe (ingredients, packaging, other costs, prices), ingredients, packaging, the sales log and monthly totals.</p><button class="btn pri" data-act="xlsx">Export to Excel</button></div>' +
       '<div class="card"><h2>Defaults for new recipes</h2><form id="setF"><div class="fields">' + fld('Target gross margin, %', 'name="defaultMargin" inputmode="decimal" value="' + esc(pctOut(st.defaultMargin)) + '"') +
@@ -2659,7 +2846,9 @@ VIEWS.settings = {
       '<div class="card"><h2>Erase this device</h2><p class="small muted">Deletes every ingredient, packaging item, recipe, sale and setting from this device. Download a backup first.</p><button class="btn warn" data-act="wipe">Erase all</button></div></div>';
   },
   after() {
-    $('#roleBtn').onclick = () => { if (canEdit()) { try { localStorage.removeItem('ladno-role'); } catch (e) {} location.reload(); } else showGate(); };
+    $('#roleBtn').onclick = async () => { if (canEdit()) { if (cloudOn()) await cloudSignOut(); try { localStorage.removeItem('ladno-role'); } catch (e) {} location.reload(); } else showGate(); };
+    const si = $('#syncIn'); if (si) si.onclick = () => showGate();
+    const sb = $('#syncBtn'); if (sb) sb.onclick = async () => { sb.disabled = true; await syncNow(); sb.disabled = false; if (CS.state === 'idle') toast('In sync with your other devices'); else if (CS.state === 'offline') toast('No internet now. Your changes will sync when you are back online.', 1); };
     const cb = $('#credBtn'); if (cb) cb.onclick = credDialog;
     $$('input[name=theme]').forEach(r => r.onchange = () => { window.__applyTheme(r.value); toast('Appearance: ' + r.closest('label').querySelector('b').textContent); });
     $('#setF').onsubmit = e => { e.preventDefault(); const o = Object.fromEntries(new FormData(e.target)); const m = pctIn(o.defaultMargin), t = pctIn(o.tolerance), rv = pctIn(o.reviewMargin);
@@ -2824,6 +3013,7 @@ document.addEventListener('click', async e => {
   const a = t.dataset.act; if (!a) return;
   if (a === 'dlg-close') return closeDlg();
   if (a === 'nutri') return nutritionDialog(t.dataset.id);
+  if (a === 'awake') { try { localStorage.setItem('ladno-awake', wakePref() ? '0' : '1'); } catch (x) {} await syncWake(); t.outerHTML = awakeBtn(); toast(wakePref() ? 'The screen stays on while a recipe is open' : 'The screen can sleep as usual'); return; }
   if (a === 'pw-all') { PW.all = !PW.all; return render(); }
   if (a === 'ing-new') return ingDialog(null);
   if (a === 'pack-new') return packDialog(null);

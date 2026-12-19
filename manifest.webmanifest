@@ -1,7 +1,7 @@
 {
  "name": "LADNO — Costing & Pricing",
  "short_name": "LADNO",
- "description": "Recipe costing, packaging, pricing and sales. All data stays on this device.",
+ "description": "Recipe costing, packaging, pricing and sales. Works offline; the owner's devices stay in sync.",
  "id": "./",
  "start_url": "./",
  "scope": "./",
