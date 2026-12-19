@@ -937,6 +937,14 @@ html.dark .chg.up{color:#FF9A8C;background:rgba(255,120,100,.16)}html.dark .chg.
         log(a, mv.length + ' old purchase(s) moved to ' + b.name + ' (they were for that product)'); log(b, mv.length + ' old purchase(s) moved here from ' + a.name);
         return rep(true, 'Moved ' + mv.length + ' old price' + (mv.length === 1 ? '' : 's') + ' from ' + a.name + ' to ' + b.name);
       }
+      if (o.op === 'oldPurchase') { // original-sheet prices, added only when the item has no purchase from that date or earlier
+        a = findIng(o.id, o.names); var qs = o.purchases || [o.purchase || {}], d0 = qs[0].date;
+        if (!a) return rep(true, label + ': not on this phone, skipped', true);
+        if ((a.history || []).some(function (h) { return !h.date || h.date <= d0; })) return rep(true, a.name + ': old price already here', true);
+        a.history = qs.map(function (q) { return { id: mkId('pu'), date: q.date, purchaseQty: q.purchaseQty, purchaseUnit: q.purchaseUnit, purchasePrice: q.purchasePrice, supplier: q.supplier || '', note: q.note || '', source: upd.title || 'Update file' }; }).concat(a.history || []);
+        syncCurrent(a); log(a, 'Old price' + (qs.length === 1 ? '' : 's') + ' added back: ' + qs.map(function (q) { return q.date + ', ' + money(num(q.purchasePrice)) + ' for ' + q.purchaseQty + ' ' + q.purchaseUnit + (q.supplier ? ' at ' + q.supplier : ''); }).join('; '));
+        return rep(true, a.name + ': old price' + (qs.length === 1 ? '' : 's') + ' from ' + d0 + ' added back');
+      }
       if (o.op === 'dateUndated') {
         var cnt = 0; Object.keys(I).forEach(function (k) { var g = I[k]; if (!live(g)) return; var c2 = 0;
           (g.history || []).forEach(function (h) { if (!h.date) { h.date = o.date; c2++; } });
@@ -1243,6 +1251,15 @@ html.dark .chg.up{color:#FF9A8C;background:rgba(255,120,100,.16)}html.dark .chg.
     var ph = E.priceHistory(dI.a);
     t('Price history: ₽100/kg → ₽120/kg is +20 %', ph[1].change, 0.2);
     t('Price history: first purchase has no change', ph[0].change, null);
+    var oI = { a: { id: 'a', name: 'A', history: [{ date: '2026-12-19', purchaseQty: 500, purchaseUnit: 'g', purchasePrice: 60 }] }, b: { id: 'b', name: 'B', history: [{ date: '2026-08-16', purchaseQty: 1, purchaseUnit: 'kg', purchasePrice: 90 }, { date: '2026-12-19', purchaseQty: 1, purchaseUnit: 'kg', purchasePrice: 99 }] } };
+    var oF = { ops: [{ op: 'oldPurchase', id: 'a', names: ['A'], purchase: { date: '2026-08-16', purchaseQty: 1000, purchaseUnit: 'g', purchasePrice: 100, supplier: 'Shop' } }, { op: 'oldPurchase', id: 'b', names: ['B'], purchase: { date: '2026-08-16', purchaseQty: 1, purchaseUnit: 'kg', purchasePrice: 85 } }, { op: 'oldPurchase', id: 'zz', names: ['Gone'], purchase: { date: '2026-08-16', purchaseQty: 1, purchaseUnit: 'kg', purchasePrice: 1 } }] };
+    var oRep = E.applyUpdate({ ingredients: oI, recipes: {} }, oF, { now: '2026-12-19T10:00:00Z' });
+    t('Old price: missing one is added back, dated 16 Aug, first in history', oI.a.history.length + ' ' + oI.a.history[0].date, '2 2026-08-16');
+    t('Old price: the newest purchase stays the current price', oI.a.purchasePrice, 60);
+    t('Old price: item that already has a 16 Aug price is left alone', oI.b.history.length, 2);
+    t('Old price: nothing reported as a failure', oRep.filter(function (x) { return !x.ok; }).length, 0);
+    E.applyUpdate({ ingredients: oI, recipes: {} }, oF, { now: '2026-12-20T10:00:00Z' });
+    t('Old price: loading twice adds nothing', oI.a.history.length, 2);
     return out;
   };
 });
@@ -1375,6 +1392,7 @@ async function syncNow() {
     }
     CS.lastSync = new Date().toISOString(); CS.state = 'idle'; CS.err = null;
     if (changed || keys.length || CS.cursor !== cur0) await persist();
+    if (changed && typeof fixUndated === 'function' && fixUndated()) await persist();
     if (changed) schedule();
   } catch (e) {
     CS.err = e.message; CS.state = e.kind === 'offline' ? 'offline' : e.kind === 'auth' ? 'signin' : e.kind === 'choose' ? 'choose' : 'error';
@@ -1533,6 +1551,7 @@ async function initStore() {
   if (!S.settings.purchasesV2 || Object.values(S.ing).some(i => !i.deleted && (i.group || E.nameHasPrice(i.name)))) await migratePurchases();
   if (!S.settings.wholeV1) await migrateWhole();
   await renameSyrniki();
+  if (fixUndated()) { try { await persist(); } catch (e) {} }
   syncStart(); storeBadge(); document.documentElement.classList.toggle('guest', ROLE === 'guest'); roleBadge(); render(); if (!ROLE) showGate();
   else if (cloudOn() && ROLE === 'owner' && !cloudSession()) { let skip = false; try { skip = !!sessionStorage.getItem('ladno-cloud-later'); } catch (e) {} if (!skip) showGate(); }
 }
@@ -1557,6 +1576,18 @@ async function migratePurchases() {
   Object.values(S.ing).forEach(i => { if (i.deleted) return; if (!(i.history || []).length && isNum(num(i.purchasePrice))) i.history = [{ id: uid('pu'), date: i.purchaseDate || null, purchaseQty: i.purchaseQty, purchaseUnit: i.purchaseUnit, purchasePrice: i.purchasePrice, supplier: i.supplier || '', note: '' }];
     (i.history || []).forEach(h => { if (!h.id) h.id = uid('pu'); }); E.syncCurrent(i); });
   S.settings.purchasesV2 = true; try { await persist(); } catch (e) {}
+}
+// Owner rule (19 Dec 2026): any price without a date is an old price from the original sheet, dated 16 Aug 2026.
+// Runs on every open and after each sync, and only touches purchases that still have no date.
+const OLD_PRICE_DATE = '2026-08-16';
+function fixUndated() {
+  if (ROLE !== 'owner') return 0; let n = 0; const now = new Date().toISOString();
+  Object.values(S.ing).forEach(i => { if (!i || i.deleted) return; let c = 0;
+    if (!(i.history || []).length && isNum(num(i.purchasePrice))) { i.history = [{ id: uid('pu'), date: null, purchaseQty: i.purchaseQty, purchaseUnit: i.purchaseUnit, purchasePrice: i.purchasePrice, supplier: i.supplier || '', note: '' }]; }
+    (i.history || []).forEach(h => { if (!h.date) { h.date = OLD_PRICE_DATE; c++; } });
+    if (!c) return; n += c; E.syncCurrent(i); i.modified = now;
+    i.log = (i.log || []).concat([{ at: now, text: c + ' old purchase' + (c === 1 ? '' : 's') + ' without a date dated 16 Aug 2026 (prices from the original sheet)' }]); });
+  return n;
 }
 // Plain recipe name: "Syrniki (Cottage Cheese Pancakes)" becomes "Syrniki" (also in past sales).
 async function renameSyrniki() {
