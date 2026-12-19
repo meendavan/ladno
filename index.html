@@ -1395,9 +1395,13 @@ async function firstSync(uid, H) {
   const rows = []; let off = 0;
   for (;;) { const p = await cloudFetch('/rest/v1/ladno_records?select=kind,id,data,deleted,edited_at,updated_at&order=updated_at.asc,kind.asc,id.asc&limit=1000&offset=' + off, { headers: H }); rows.push(...p); if (p.length < 1000) break; off += 1000; }
   const now = new Date().toISOString(), inCloud = {}; CS.dirty = {}; CS.cursor = null;
-  rows.forEach(r => { inCloud[r.kind + '/' + r.id] = 1; applyRow(r); if (tms(r.updated_at) > tms(CS.cursor)) CS.cursor = r.updated_at; });
+  const hasData = SYNC_KINDS.some(k => Object.keys(S[k] || {}).length), cloudData = rows.some(r => r.kind !== 'settings' && !r.deleted);
+  // A device with data meeting a cloud that has none (at most the settings of an empty device): this device's copy is the real one.
+  const localWins = hasData && !cloudData;
+  rows.forEach(r => { if (localWins) { inCloud[r.kind + '/' + r.id] = 0; } else { inCloud[r.kind + '/' + r.id] = 1; applyRow(r); } if (tms(r.updated_at) > tms(CS.cursor)) CS.cursor = r.updated_at; });
   syncBaseline();
-  eachRecord(k => { if (!inCloud[k]) CS.dirty[k] = now; });
+  // An empty device sends nothing up, not even its default settings.
+  if (hasData || localWins) eachRecord(k => { if (!inCloud[k]) CS.dirty[k] = now; });
   CS.uid = uid; CS.first = true; await persist(); schedule();
 }
 function syncBadge() { if (typeof storeBadge === 'function') storeBadge(); const g = $('#syncDot'); if (g) g.className = 'syncdot ' + CS.state; }
