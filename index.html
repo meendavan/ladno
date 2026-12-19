@@ -1342,7 +1342,7 @@ const syncMeta = () => cloudOn() ? { dirty: CS.dirty, cursor: CS.cursor, uid: CS
 function syncLoad(m) { m = m || {}; CS.dirty = m.dirty || {}; CS.cursor = m.cursor || null; CS.uid = m.uid || null; CS.lastSync = m.lastSync || null; syncBaseline(); }
 
 // ---- one round: send what changed here, then fetch what changed elsewhere ----
-function syncSoon(ms) { if (!cloudOn() || ROLE !== 'owner' || S.mode === 'demo' || !cloudSession()) return; clearTimeout(CS.timer); CS.timer = setTimeout(syncNow, ms === undefined ? 1500 : ms); }
+function syncSoon(ms) { if (CS.state === 'choose' && ms !== 0 && ms !== 200) return; if (!cloudOn() || ROLE !== 'owner' || S.mode === 'demo' || !cloudSession()) return; clearTimeout(CS.timer); CS.timer = setTimeout(syncNow, ms === undefined ? 1500 : ms); }
 async function syncNow() {
   if (!cloudOn() || ROLE !== 'owner' || S.mode === 'demo' || S.mode === 'loading') return;
   if (!cloudSession()) { CS.state = 'signin'; syncBadge(); return; }
@@ -1372,7 +1372,7 @@ async function syncNow() {
     if (changed || keys.length || CS.cursor !== cur0) await persist();
     if (changed) schedule();
   } catch (e) {
-    CS.err = e.message; CS.state = e.kind === 'offline' ? 'offline' : e.kind === 'auth' ? 'signin' : 'error';
+    CS.err = e.message; CS.state = e.kind === 'offline' ? 'offline' : e.kind === 'auth' ? 'signin' : e.kind === 'choose' ? 'choose' : 'error';
     if (CS.state === 'error' && was !== 'error') toast('Sync problem: ' + e.message + '. Your changes are safe on this device.', 1);
   } finally { CS.busy = false; syncBadge(); if (CS.again || (CS.state === 'idle' && Object.keys(CS.dirty).length)) syncSoon(800); }
 }
@@ -1397,12 +1397,34 @@ async function firstSync(uid, H) {
   const now = new Date().toISOString(), inCloud = {}; CS.dirty = {}; CS.cursor = null;
   const hasData = SYNC_KINDS.some(k => Object.keys(S[k] || {}).length), cloudData = rows.some(r => r.kind !== 'settings' && !r.deleted);
   // A device with data meeting a cloud that has none (at most the settings of an empty device): this device's copy is the real one.
-  const localWins = hasData && !cloudData;
-  rows.forEach(r => { if (localWins) { inCloud[r.kind + '/' + r.id] = 0; } else { inCloud[r.kind + '/' + r.id] = 1; applyRow(r); } if (tms(r.updated_at) > tms(CS.cursor)) CS.cursor = r.updated_at; });
+  let localWins = hasData && !cloudData;
+  // Both have data and they differ: the owner chooses which version wins where they differ. Nothing is dropped either way.
+  if (hasData && cloudData) {
+    const live = rows.filter(r => !r.deleted && r.data && r.kind !== 'settings');
+    const differ = live.filter(r => { const v = (S[r.kind] || {})[r.id]; return v && JSON.stringify(v) !== JSON.stringify(r.data); }).length;
+    if (differ) localWins = (await askWhichCopy(differ, rows)) === 'device';
+  }
+  rows.forEach(r => { const k = r.kind + '/' + r.id, mine = recOf(k);
+    if (localWins && mine !== undefined) { inCloud[k] = 0; return; }        // this device's version goes up
+    inCloud[k] = 1; applyRow(r); });
+  rows.forEach(r => { if (tms(r.updated_at) > tms(CS.cursor)) CS.cursor = r.updated_at; });
   syncBaseline();
   // An empty device sends nothing up, not even its default settings.
   if (hasData || localWins) eachRecord(k => { if (!inCloud[k]) CS.dirty[k] = now; });
   CS.uid = uid; CS.first = true; await persist(); schedule();
+}
+function askWhichCopy(n, rows) {
+  const last = rows.reduce((m, r) => Math.max(m, tms(r.edited_at)), 0), fmt = t => t ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'unknown';
+  if ($('#dlg').open) return Promise.reject(new CloudErr('Choose which version to keep', 'choose')); // never cover something she is doing
+  return new Promise((ok, no) => { let done = false;
+    openDlg('<h2>Which version should be kept?</h2><p style="margin-top:0">This device and your online account both have data, and <b>' + n + ' record' + (n > 1 ? 's are' : ' is') + ' different</b>.</p>' +
+      '<p class="small">Online copy last changed: <b>' + esc(fmt(last)) + '</b><br>This device last saved: <b>' + esc(fmt(tms(S.savedAt))) + '</b></p>' +
+      '<p class="small muted">Records that exist in only one place are kept either way. A safety copy of this device is saved first.</p>' +
+      '<div class="row dlgact" style="margin-top:18px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn" id="wcCloud">Keep the online version</button><button type="button" class="btn pri" id="wcDev">Keep this device\'s version</button></div>', () => {
+        const pick = v => { done = true; closeDlg(); ok(v); };
+        $('#wcCloud').onclick = () => pick('cloud'); $('#wcDev').onclick = () => pick('device');
+        $('#dlg').addEventListener('close', () => { if (!done) no(new CloudErr('Choose which version to keep', 'choose')); }, { once: true }); });
+  });
 }
 function syncBadge() { if (typeof storeBadge === 'function') storeBadge(); const g = $('#syncDot'); if (g) g.className = 'syncdot ' + CS.state; }
 function syncText() {
@@ -1411,15 +1433,16 @@ function syncText() {
     case 'syncing': return '<span class="dot"></span>Syncing…';
     case 'offline': return '<span class="dot warn"></span>Offline. ' + (n ? n + ' change' + (n > 1 ? 's' : '') + ' saved on this device will sync when the internet is back.' : 'Everything is saved on this device.');
     case 'signin': return '<span class="dot warn"></span>Sign in again to keep your devices in sync. Your changes are safe on this device.';
+    case 'choose': return '<span class="dot warn"></span>Sync is paused until you choose which version to keep. Tap Sync now.';
     case 'error': return '<span class="dot warn"></span>Sync problem: ' + esc(CS.err || '') + '. Your changes are safe on this device and will be sent on the next try.';
     default: return '<span class="dot ok"></span>Synced with your other devices' + (t ? ' at ' + t : '') + '.' + (n ? ' ' + n + ' change' + (n > 1 ? 's' : '') + ' waiting.' : '');
   }
 }
 function syncStart() {
   if (!cloudOn() || ROLE !== 'owner') return; CS.state = cloudSession() ? 'idle' : 'signin';
-  window.addEventListener('online', () => syncSoon(300));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); });
-  setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine !== false) syncSoon(0); }, 30000);
+  window.addEventListener('online', () => { if (CS.state !== 'choose') syncSoon(300); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && CS.state !== 'choose') syncSoon(300); });
+  setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine !== false && CS.state !== 'choose') syncSoon(0); }, 30000);
   syncSoon(200);
 }
 
