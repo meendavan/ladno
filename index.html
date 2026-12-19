@@ -3097,6 +3097,7 @@ VIEWS.settings = {
       '<div class="card"><h2>Import ingredients from CSV</h2><p class="small muted">Columns: name; category; quantity; unit (g, kg, ml, l, pcs); price; supplier; date. Separator: semicolon or comma. Matching names get a new price, added to their history.</p><label class="btn">Choose CSV<input type="file" accept=".csv,text/csv" id="csvIn" hidden></label></div>' +
       '<div class="card"><h2>Bin (' + trash.length + ')</h2>' + (trash.length ? '<table class="stack"><thead><tr><th>Type</th><th>Name</th><th>Deleted</th><th></th></tr></thead><tbody>' + trash.map(([k, x, t]) => '<tr><td>' + t + '</td><td>' + esc(x.name || (x.productName + ' ' + fdate(x.date))) + '</td><td>' + fdate(x.deletedAt) + '</td><td class="row"><button class="btn sm" data-act="restore-item" data-k="' + k + '" data-id="' + esc(x.id) + '">Restore</button><button class="btn sm warn" data-act="purge" data-k="' + k + '" data-id="' + esc(x.id) + '">Delete</button></td></tr>').join('') + '</tbody></table>' : '<p class="muted">Empty. Deleted records come here and can be restored.</p>') + '</div>' +
       '<div class="card"><h2>Sheet audit</h2><p class="small muted">What was wrong in the original Google Sheet and how each figure was corrected.</p><a class="btn" href="#audit">Open sheet audit</a></div>' +
+      '<div class="card" style="margin-bottom:16px"><h2>App version</h2><p class="small muted">Version ' + BUILD + '. The app updates itself when you open it; tap below if something new has not appeared yet.</p><button class="btn" data-act="update">Check for updates</button></div>' +
       '<div class="card"><h2>Calculation self-test</h2><p class="small muted">The same automated tests used during development: cost, packaging, margin, markup, rounding, unit conversion and edge cases, checked against answers worked out by hand.</p><button class="btn" data-act="selftest">Run self-test</button><div id="testOut"></div></div>' +
       '<div class="card"><h2>Erase this device</h2><p class="small muted">Deletes every ingredient, packaging item, recipe, sale and setting from this device. Download a backup first.</p><button class="btn warn" data-act="wipe">Erase all</button></div></div>';
   },
@@ -3284,6 +3285,7 @@ document.addEventListener('click', async e => {
   if (a === 'seed') return loadSeed(true);
   if (a === 'backup') { const pr = saveFile('ladno-backup-' + today() + '.json', new Blob([JSON.stringify(backupObj(), null, 1)], { type: 'application/json' })); putSettings({ lastBackup: new Date().toISOString() }).then(() => { backupDue(); if (view === 'settings') render(); }); return pr; }
   if (a === 'xlsx') { try { await exportXlsx(); } catch (x) { console.error(x); toast('Could not build the Excel file: ' + (x && x.message || x), 1); } return; }
+  if (a === 'update') return checkForUpdate(true);
   if (a === 'selftest') { const r = LadnoTests(E), f = r.filter(x => !x.pass); $('#testOut').innerHTML = '<div class="msg ' + (f.length ? 'err' : 'info') + '"><b>' + (r.length - f.length) + ' of ' + r.length + ' checks passed</b></div><details><summary>All checks</summary><ul class="small">' + r.map(x => '<li>' + (x.pass ? '✓ ' : '✗ ') + esc(x.name) + (x.pass ? '' : ': expected ' + esc(x.expected) + ', got ' + esc(x.actual)) + '</li>').join('') + '</ul></details>'; return; }
   // recipe editor actions
   if (!editor) return;
@@ -3335,6 +3337,20 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   let reloaded = false; const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadController || reloaded) return; reloaded = true; const d = $('#dlg'); if (d && d.open) return; location.reload(); });
 }
+// Make sure the newest version shows: each time the app is opened or brought back, compare this page's build with the one online
+// and reload when they differ (at most once per new build, and never while a pop-up is open).
+const BUILD = '00b9feed';
+async function checkForUpdate(manual) {
+  if (!/^https:/.test(location.protocol) && location.hostname !== 'localhost') return manual && toast('Updates work only on the online app', 1);
+  try { const t = await fetch('sw.js?v=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : ''); const m = /CACHE = 'ladno-([0-9a-f]+)'/.exec(t); if (!m) return manual && toast('Could not check for updates. Are you online?', 1);
+    if (m[1] === BUILD) return manual && toast('You have the newest version');
+    const tried = sessionStorage.getItem('ladno-upd'); if (!manual && tried === m[1]) return; sessionStorage.setItem('ladno-upd', m[1]);
+    const d = $('#dlg'); if (!manual && d && d.open) return;
+    toast('Updating the app…'); const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update().catch(() => {});
+    await fetch('./?v=' + m[1], { cache: 'reload' }).catch(() => {}); setTimeout(() => location.reload(), 600);
+  } catch (e) { if (manual) toast('Could not check for updates. Are you online?', 1); } }
+setTimeout(checkForUpdate, 1500);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
 }
 </script>
 </body>
