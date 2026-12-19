@@ -2698,6 +2698,8 @@ function updateDialog(text) {
   let u; try { u = JSON.parse(text); } catch (e) { return toast('This is not an update file', 1); }
   if (!u || u.app !== 'ladno' || u.type !== 'update' || !Array.isArray(u.ops)) return toast(u && Array.isArray(u.ingredients) ? 'This is a backup file: use Restore backup instead' : 'This is not a LADNO update file', 1);
   const done = (S.settings.appliedUpdates || []).find(x => x.id === u.id);
+  const nIng = Object.values(S.ing).filter(x => !x.deleted).length;
+  if (nIng < 5) return openDlg('<h2>No ingredients on this device</h2><p>This ' + (nIng ? 'device has only ' + nIng + ' ingredient' + (nIng === 1 ? '' : 's') : 'device has no ingredients yet') + ', so there is nothing for the new prices to update. Your data lives only on the device where it was entered.</p><p>Load this file in the app on <b>the phone that has your ingredients and recipes</b>. To set up this device too, first use <b>Restore backup</b> with a backup file from that phone, then load the update.</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn pri" data-act="dlg-close">OK</button></div>');
   const trial = E.applyUpdate({ ingredients: clone(S.ing), recipes: clone(S.rec) }, u, { uid });
   const act = trial.filter(x => x.ok && !x.skipped), skip = trial.filter(x => x.skipped), bad = trial.filter(x => !x.ok);
   const li = a => '<ul class="small" style="max-height:44vh;overflow:auto;padding-left:18px">' + a.map(x => '<li>' + esc(x.text) + '</li>').join('') + '</ul>';
