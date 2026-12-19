@@ -219,6 +219,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--calc)}
 dialog{border:1px solid var(--glassedge);border-radius:26px;padding:0;max-width:min(720px,94vw);width:100%;background:rgba(251,249,244,.94);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.25)}
 dialog::backdrop{background:rgba(41,45,39,.35);backdrop-filter:blur(3px)}
 .dlg{padding:26px;max-height:86vh;overflow:auto}
+.dlgx{position:sticky;top:0;float:right;z-index:3;width:44px;height:44px;margin:-10px -10px 0 12px;border-radius:50%;border:1px solid var(--line2);background:var(--card,#fff);color:var(--ink);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .toast{position:fixed;bottom:calc(100px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:rgba(41,45,39,.92);backdrop-filter:blur(12px);color:#F4F0E7;padding:14px 20px;border-radius:16px;z-index:40;max-width:90vw;font-size:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .toast.err{background:rgba(182,111,82,.95)}
 .empty{text-align:center;padding:44px 16px;color:var(--muted)}
@@ -1698,9 +1699,12 @@ document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender
 /* ================= UI helpers ================= */
 let toastT;
 function toast(t, bad) { let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); } el.textContent = (bad || /^✓/.test(t) ? '' : '✓ ') + t; el.classList.toggle('err', !!bad); if (navigator.vibrate) try { navigator.vibrate(bad ? [20, 40, 20] : 10); } catch (e) {} clearTimeout(toastT); toastT = setTimeout(() => el.remove(), 4200); }
-function openDlg(html, onOpen) { $('#dlgBody').innerHTML = html; const d = $('#dlg'); if (!d.open) d.showModal(); onOpen && onOpen(); }
+function openDlg(html, onOpen) { $('#dlgBody').innerHTML = '<button type="button" class="dlgx" data-act="dlg-close" aria-label="Close">✕</button>' + html; const d = $('#dlg'); if (!d.open) d.showModal(); onOpen && onOpen(); }
 function closeDlg() { const d = $('#dlg'); if (d.open) d.close(); if (pendingRender) schedule(); }
 $('#dlg').addEventListener('close', () => { if (pendingRender) schedule(); });
+// Tapping the dimmed area outside the box closes it (only when the tap both starts and ends outside).
+let dlgDown = null; $('#dlg').addEventListener('pointerdown', e => { dlgDown = e.target; });
+$('#dlg').addEventListener('click', e => { if (e.target === $('#dlg') && dlgDown === $('#dlg')) closeDlg(); dlgDown = null; });
 function confirmDlg(title, text, okLabel, onOk, danger) {
   openDlg('<h2>' + esc(title) + '</h2><div>' + text + '</div><div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn" data-act="dlg-close">Cancel</button><button class="btn ' + (danger ? 'warn' : 'pri') + '" id="dlgOk">' + esc(okLabel) + '</button></div>');
   $('#dlgOk').onclick = async () => { $('#dlgOk').disabled = true; try { await onOk(); } finally { closeDlg(); } };
@@ -2497,7 +2501,7 @@ VIEWS.ingredients = {
       requestAnimationFrame(() => go(idx(), false)); };
     box.onclick = e => { const g = e.target.closest('[data-go]'); if (g) return go(idx() + +g.dataset.go, true);
       const pl = e.target.closest('[data-pill]'); if (pl && e.target.closest('[data-chart]')) { chartRange = pl.dataset.pill; const el = e.target.closest('[data-chart]'); el.innerHTML = priceChart(S.ing[el.dataset.chart], false); return; }
-      const b = e.target.closest('[data-ic]'); if (!b) return; const id = b.dataset.id; IF.cur = id; itemDialog(id, null, false, b.dataset.ic === 'buy'); };
+      const b = e.target.closest('[data-ic]'); if (!b) return; const id = b.dataset.id; IF.cur = id; b.dataset.ic === 'buy' ? purchaseDialog(id) : itemDialog(id, null, false); };
     $('#iq').oninput = e => { IF.q = e.target.value; draw(); }; $('#icat').onchange = e => { IF.cat = e.target.value; draw(); };
     window.onresize = () => { if (view === 'ingredients') go(idx(), false); };
     draw(); }
@@ -2517,7 +2521,7 @@ function ingCard(i) {
   return '<article class="card icard"><h2 style="margin-bottom:4px">' + esc(i.name) + '</h2><p class="small muted" style="margin:0 0 16px">' + esc(i.category || '') + ' · used in ' + used.length + ' recipe' + (used.length === 1 ? '' : 's') + '</p>' +
     '<div class="price-hero" style="margin-bottom:14px"><small>' + (cur ? 'Last bought ' + (cur.date ? fdate(cur.date) : '(no date)') : 'No purchase yet') + '</small><div class="big">' + (cur ? rub(num(cur.purchasePrice)) : '—') + '</div><small>' + (cur ? 'for ' + qtyf(num(cur.purchaseQty), cur.purchaseUnit) + (c.ok && unit !== 'pcs' ? ' · ' + rub(c.costPerBase * mul) + ' ' + perLabel(unit, false) : '') + '' : '') + '</small>' + (cur && cur.supplier ? '<br><small>' + esc(cur.supplier) + '</small>' : '') +
     (ch && isNum(ch.change) ? '<br><small>' + chgTag(ch.change) + ' since the purchase before</small>' : '') + '</div>' +
-    '<div class="row" style="flex-wrap:nowrap;gap:10px;margin-bottom:18px"><button type="button" class="btn pri ibig" data-ic="edit" data-id="' + esc(i.id) + '" style="flex:1.4">Edit ingredient</button><button type="button" class="btn ibig" data-ic="buy" data-id="' + esc(i.id) + '" style="flex:1">+ Purchase</button></div>' +
+    '<div class="row" style="flex-wrap:nowrap;gap:10px;margin-bottom:6px"><button type="button" class="btn pri ibig" data-ic="buy" data-id="' + esc(i.id) + '" style="flex:1.4">+ New purchase</button><button type="button" class="btn ibig" data-ic="edit" data-id="' + esc(i.id) + '" style="flex:1">Edit details</button></div><p class="small muted" style="margin:0 0 18px">Bought it again? Tap <b>+ New purchase</b>. Edit details is for the name, category and other settings.</p>' +
     '<div class="sec" style="margin-top:0">Price over time, ' + (i.kind === 'packaging' ? 'per unit' : perLabel(unit, false)) + '</div><div data-chart="' + esc(i.id) + '"></div>' +
     '<div class="sec">Price history (' + H.length + ' purchase' + (H.length === 1 ? '' : 's') + ')</div>' + historyTable(i, i.kind === 'packaging') +
     '<details style="margin-top:14px"><summary class="small"><b>Change log</b> · ' + (L.length ? L.length + ' change' + (L.length === 1 ? '' : 's') : 'no edits yet') + '</summary>' + (L.length ? '<div class="ilist small">' + L.map(x => '<div class="it"><span><b>' + fdate(String(x.at).slice(0, 10)) + '</b> ' + String(x.at).slice(11, 16) + '<br>' + esc(x.text) + '</span></div>').join('') + '</div>' : '<p class="small muted">Every edit from now on is listed here with its date, what changed, from what and to what.</p>') + '</details></article>';
@@ -2685,6 +2689,27 @@ function itemDialog(id, afterSave, pack, buy) {
 }
 function delItem(i, used, what) {
   confirmDlg('Delete "' + i.name + '"?', used.length ? '<div class="msg err">Used in: ' + used.map(r => esc(r.name)).join(', ') + '. Their costing will be incomplete until you replace it.</div>' : 'The ' + what + ' moves to the bin; you can restore it in Settings.', 'Delete', () => put('ing', Object.assign(clone(S.ing[i.id]), { deleted: true, deletedAt: new Date().toISOString() })).then(() => toast('Moved to the bin')), true);
+}
+// A small window just for logging a new purchase: date, amount, price, shop.
+function purchaseDialog(id) {
+  const i = clone(S.ing[id]); if (!i) return; const pack = i.kind === 'packaging';
+  i.history = (i.history || []).map(p => Object.assign({ id: uid('pu') }, p));
+  if (!i.history.length && isNum(num(i.purchasePrice))) i.history.push({ id: uid('pu'), date: i.purchaseDate || null, purchaseQty: i.purchaseQty, purchaseUnit: i.purchaseUnit, purchasePrice: i.purchasePrice, supplier: i.supplier || '', note: '' });
+  const last = E.purchaseOf(i) || {};
+  openDlg('<h2 style="margin-right:50px">New purchase</h2><p class="muted" style="margin-top:-6px">' + esc(i.name) + (last.purchasePrice ? ' · last time ' + rub(num(last.purchasePrice)) + ' for ' + (pack ? numOut(num(last.purchaseQty)) + ' pcs' : qtyf(num(last.purchaseQty), last.purchaseUnit)) : '') + '</p>' +
+    purchaseForm({ date: today(), purchaseUnit: last.purchaseUnit || (pack ? 'pcs' : 'g'), purchaseQty: last.purchaseQty, supplier: last.supplier || '' }, pack).replace('<h3 style="margin-top:0">New purchase</h3>', '') +
+    '<p class="small muted" style="margin-bottom:0">The old price stays in the history. Recipes use this new price from now on.</p>', () => {
+      const b = $('#puF [data-pa="keep"]'); b.textContent = 'Save purchase';
+      $('#puF').addEventListener('click', e => { const a = (e.target.closest('[data-pa]') || {}).dataset; if (!a) return;
+        if (a.pa === 'cancel') return closeDlg();
+        if (a.pa !== 'keep') return;
+        const o = readPurchase(pack); const c = E.ingredientCost({ kind: i.kind, purchaseQty: o.purchaseQty, purchaseUnit: o.purchaseUnit, purchasePrice: o.purchasePrice });
+        if (!c.ok) return toast(c.errors[0].msg, 1); if (!o.date) return toast('Enter the date bought', 1);
+        const old = clone(S.ing[id]); i.history.push(Object.assign({ id: uid('pu') }, o));
+        const n = E.syncCurrent(Object.assign(i, { modified: new Date().toISOString() }));
+        const ch = ingChanges(old, n); if (ch.length) n.log = (old.log || []).concat(ch.map(text => ({ at: n.modified, text })));
+        put('ing', n).then(() => { closeDlg(); toast('Purchase saved; recipes use the new price'); }); });
+      const q = $('#puF [data-pf="purchasePrice"]'); q && q.focus(); });
 }
 function ingDialog(id, afterSave) { return itemDialog(id, afterSave, false); }
 function packDialog(id, afterSave) { return itemDialog(id, afterSave, true); }
