@@ -1328,6 +1328,9 @@ async function cloudSignOut() { try { const t = await cloudToken(); await cloudF
 async function cloudPassword(pw) { const t = await cloudToken(); await cloudFetch('/auth/v1/user', { method: 'PUT', headers: { Authorization: 'Bearer ' + t }, body: JSON.stringify({ password: pw }) }); }
 
 // ---- what changed on this device since the last look: compare each record with how it looked then ----
+// When a record was last really changed, from its own dates (edits stamp modified and the change log).
+function recTime(v) { if (!v || typeof v !== 'object') return 0; let t = Math.max(tms(v.modified), tms(v.created), tms(v.deletedAt), tms(v.updatedAt));
+  (v.log || []).forEach(e => { t = Math.max(t, tms(e && e.at)); }); return t || 0; }
 const recOf = k => { const [kind, id] = [k.slice(0, k.indexOf('/')), k.slice(k.indexOf('/') + 1)]; return kind === 'settings' ? S.settings : (S[kind] || {})[id]; };
 function eachRecord(fn) { SYNC_KINDS.forEach(kind => Object.keys(S[kind] || {}).forEach(id => fn(kind + '/' + id, S[kind][id]))); fn('settings/main', S.settings); }
 function syncBaseline() { CS.cur = {}; eachRecord((k, v) => CS.cur[k] = JSON.stringify(v)); }
@@ -1351,6 +1354,7 @@ async function syncNow() {
   try {
     const token = await cloudToken(), uid = cloudSession().user.id, H = { Authorization: 'Bearer ' + token };
     if (CS.uid !== uid) await firstSync(uid, H);
+    await recoverNewer();
     let changed = false;
     // 1. send
     const keys = Object.keys(CS.dirty);
@@ -1397,34 +1401,36 @@ async function firstSync(uid, H) {
   const now = new Date().toISOString(), inCloud = {}; CS.dirty = {}; CS.cursor = null;
   const hasData = SYNC_KINDS.some(k => Object.keys(S[k] || {}).length), cloudData = rows.some(r => r.kind !== 'settings' && !r.deleted);
   // A device with data meeting a cloud that has none (at most the settings of an empty device): this device's copy is the real one.
-  let localWins = hasData && !cloudData;
-  // Both have data and they differ: the owner chooses which version wins where they differ. Nothing is dropped either way.
-  if (hasData && cloudData) {
-    const live = rows.filter(r => !r.deleted && r.data && r.kind !== 'settings');
-    const differ = live.filter(r => { const v = (S[r.kind] || {})[r.id]; return v && JSON.stringify(v) !== JSON.stringify(r.data); }).length;
-    if (differ) localWins = (await askWhichCopy(differ, rows)) === 'device';
-  }
-  rows.forEach(r => { const k = r.kind + '/' + r.id, mine = recOf(k);
-    if (localWins && mine !== undefined) { inCloud[k] = 0; return; }        // this device's version goes up
+  // Where both have a record, the one changed most recently (by its own dates) wins. Records in only one place are kept.
+  // Settings carry no dates: they follow the side that had more of the newer records (or this device, if the cloud has no data).
+  let mineNewer = 0, theirsNewer = 0; const keepMine = {};
+  rows.forEach(r => { if (r.kind === 'settings') return; const v = (S[r.kind] || {})[r.id]; if (v === undefined) return;
+    if (r.deleted || !r.data) { keepMine[r.kind + '/' + r.id] = recTime(v) > tms(r.edited_at); return; }
+    if (JSON.stringify(v) === JSON.stringify(r.data)) return;
+    const mine = recTime(v) > recTime(r.data); keepMine[r.kind + '/' + r.id] = mine; mine ? mineNewer++ : theirsNewer++; });
+  keepMine['settings/main'] = hasData && (!cloudData || mineNewer > theirsNewer);
+  rows.forEach(r => { const k = r.kind + '/' + r.id;
+    if (keepMine[k] && recOf(k) !== undefined) { inCloud[k] = 0; return; }   // this device's newer version goes up
     inCloud[k] = 1; applyRow(r); });
   rows.forEach(r => { if (tms(r.updated_at) > tms(CS.cursor)) CS.cursor = r.updated_at; });
   syncBaseline();
   // An empty device sends nothing up, not even its default settings.
-  if (hasData || localWins) eachRecord(k => { if (!inCloud[k]) CS.dirty[k] = now; });
+  if (hasData) eachRecord(k => { if (!inCloud[k]) CS.dirty[k] = now; });
   CS.uid = uid; CS.first = true; await persist(); schedule();
 }
-function askWhichCopy(n, rows) {
-  const last = rows.reduce((m, r) => Math.max(m, tms(r.edited_at)), 0), fmt = t => t ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'unknown';
-  if ($('#dlg').open) return Promise.reject(new CloudErr('Choose which version to keep', 'choose')); // never cover something she is doing
-  return new Promise((ok, no) => { let done = false;
-    openDlg('<h2>Which version should be kept?</h2><p style="margin-top:0">This device and your online account both have data, and <b>' + n + ' record' + (n > 1 ? 's are' : ' is') + ' different</b>.</p>' +
-      '<p class="small">Online copy last changed: <b>' + esc(fmt(last)) + '</b><br>This device last saved: <b>' + esc(fmt(tms(S.savedAt))) + '</b></p>' +
-      '<p class="small muted">Records that exist in only one place are kept either way. A safety copy of this device is saved first.</p>' +
-      '<div class="row dlgact" style="margin-top:18px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn" id="wcCloud">Keep the online version</button><button type="button" class="btn pri" id="wcDev">Keep this device\'s version</button></div>', () => {
-        const pick = v => { done = true; closeDlg(); ok(v); };
-        $('#wcCloud').onclick = () => pick('cloud'); $('#wcDev').onclick = () => pick('device');
-        $('#dlg').addEventListener('close', () => { if (!done) no(new CloudErr('Choose which version to keep', 'choose')); }, { once: true }); });
-  });
+// One-time repair (19 Dec 2026): an earlier version let the online copy win at a device's first sync, even where
+// this device's record was newer. Its safety copy is still here: bring back every record from it that is newer.
+async function recoverNewer() {
+  const FLAG = 'ladno-recovered-v1'; try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
+  let o = null; try { o = await idbReq('readonly', st => st.get('before-cloud-sync')); } catch (e) {}
+  if (!o) { try { o = JSON.parse(localStorage.getItem('ladno-before-cloud-sync') || 'null'); } catch (e) {} }
+  let won = 0, lost = 0;
+  if (o) [['ing', o.ingredients], ['rec', o.recipes], ['sales', o.sales], ['orders', o.orders], ['customers', o.customers]].forEach(([k, arr]) => (arr || []).forEach(x => {
+    const cur = x && S[k][x.id]; if (!cur || JSON.stringify(cur) === JSON.stringify(x)) return;
+    if (recTime(x) > recTime(cur)) { S[k][x.id] = clone(x); won++; } else lost++; }));
+  if (won && won > lost && o.settings) S.settings = Object.assign(clone(DEFAULTS), o.settings);
+  if (won) { await persist(); schedule(); toast('Brought back ' + won + ' newer record' + (won > 1 ? 's' : '') + ' from this device'); }
+  try { localStorage.setItem(FLAG, new Date().toISOString()); } catch (e) {}
 }
 function syncBadge() { if (typeof storeBadge === 'function') storeBadge(); const g = $('#syncDot'); if (g) g.className = 'syncdot ' + CS.state; }
 function syncText() {
